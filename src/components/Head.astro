@@ -1,0 +1,311 @@
+---
+import "../styles/global.css";
+import { ClientRouter } from "astro:transitions";
+
+import "@fontsource/geist-sans/400.css";
+import "@fontsource/geist-sans/500.css";
+import "@fontsource/geist-sans/600.css";
+import "@fontsource/geist-sans/700.css";
+import "@fontsource/geist-mono/400.css";
+import "@fontsource/geist-mono/500.css";
+import "@fontsource/geist-mono/600.css";
+
+import { switchLocalePath, type Locale } from "@i18n/index";
+
+interface Props {
+  title: string;
+  description: string;
+  image?: string;
+  locale?: Locale;
+}
+
+const canonicalURL = new URL(Astro.url.pathname, Astro.site);
+const enURL = new URL(switchLocalePath(Astro.url.pathname, "en"), Astro.site);
+const zhURL = new URL(switchLocalePath(Astro.url.pathname, "zh"), Astro.site);
+
+const { title, description, image = "/og.webp" } = Astro.props;
+---
+
+<!-- Global Metadata -->
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<link rel="icon" type="image/x-icon" href="/favicon.ico" />
+<link rel="icon" type="image/svg+xml" href="/logo.svg" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+<meta name="theme-color" content="#09090b" />
+<meta name="generator" content={Astro.generator} />
+
+<!-- Canonical & Alternates -->
+<link rel="canonical" href={canonicalURL} />
+<link rel="alternate" hreflang="en" href={enURL} />
+<link rel="alternate" hreflang="zh-CN" href={zhURL} />
+<link rel="alternate" hreflang="x-default" href={enURL} />
+
+<!-- Primary Meta Tags -->
+<title>{title}</title>
+<meta name="title" content={title} />
+<meta name="description" content={description} />
+
+<!-- Open Graph / Facebook -->
+<meta property="og:type" content="website" />
+<meta property="og:url" content={Astro.url} />
+<meta property="og:title" content={title} />
+<meta property="og:description" content={description} />
+<meta property="og:image" content={new URL(image, Astro.url)} />
+
+<!-- Twitter -->
+<meta property="twitter:card" content="summary_large_image" />
+<meta property="twitter:url" content={Astro.url} />
+<meta property="twitter:title" content={title} />
+<meta property="twitter:description" content={description} />
+<meta property="twitter:image" content={new URL(image, Astro.url)} />
+
+<!-- PageFind -->
+<link href="/pagefind/pagefind-ui.css" rel="stylesheet" />
+<script is:inline src="/pagefind/pagefind-ui.js"></script>
+
+<ClientRouter />
+
+<script is:inline>
+  function init() {
+    preloadTheme();
+    onScroll();
+    animate();
+    updateThemeButtons();
+    addCopyCodeButtons();
+    setGiscusTheme();
+
+    if (!window.__zxczHeaderBound) {
+      window.__zxczHeaderBound = true;
+      document.addEventListener("click", (event) => {
+        const target = event.target;
+        if (!(target instanceof Element)) return;
+
+        if (target.closest("#header-theme-toggle")) {
+          const isCurrentlyDark = document.documentElement.classList.contains("dark");
+          const nextDark = !isCurrentlyDark;
+          localStorage.setItem("theme", nextDark ? "dark" : "light");
+          toggleTheme(nextDark);
+          updateThemeButtons();
+          return;
+        }
+
+        if (target.closest("#light-theme-button")) {
+          localStorage.setItem("theme", "light");
+          toggleTheme(false);
+          updateThemeButtons();
+          return;
+        }
+
+        if (target.closest("#dark-theme-button")) {
+          localStorage.setItem("theme", "dark");
+          toggleTheme(true);
+          updateThemeButtons();
+          return;
+        }
+
+        if (target.closest("#system-theme-button")) {
+          localStorage.setItem("theme", "system");
+          toggleTheme(window.matchMedia("(prefers-color-scheme: dark)").matches);
+          updateThemeButtons();
+          return;
+        }
+
+        if (target.closest("#back-to-top")) {
+          scrollToTop(event);
+          return;
+        }
+
+        if (target.closest("#back-to-prev")) {
+          window.history.back();
+          return;
+        }
+
+        const langMenu = document.getElementById("lang-menu");
+        if (langMenu && langMenu.hasAttribute("open") && !target.closest("#lang-menu")) {
+          langMenu.removeAttribute("open");
+        }
+
+        const mobileTocLink = target.closest("[data-mobile-toc] a");
+        if (mobileTocLink) {
+          mobileTocLink.closest("[data-mobile-toc]")?.removeAttribute("open");
+        }
+      });
+
+      window
+        .matchMedia("(prefers-color-scheme: dark)")
+        .addEventListener("change", (event) => {
+          const saved = localStorage.getItem("theme");
+          if (!saved || saved === "system") {
+            toggleTheme(event.matches);
+            updateThemeButtons();
+          }
+        });
+
+      document.addEventListener("scroll", onScroll);
+      document.addEventListener("astro:before-swap", (event) => {
+        const isDark = shouldUseDark();
+        event.newDocument.documentElement.classList.toggle("dark", isDark);
+        const themeMeta = event.newDocument.querySelector('meta[name="theme-color"]');
+        if (themeMeta) {
+          themeMeta.setAttribute("content", isDark ? "#09090b" : "#f8fafc");
+        }
+      });
+    }
+  }
+
+  function shouldUseDark() {
+    const userTheme = localStorage.getItem("theme");
+    if (userTheme === "light") return false;
+    if (userTheme === "dark") return true;
+    return window.matchMedia("(prefers-color-scheme: dark)").matches;
+  }
+
+  function updateThemeButtons() {
+    const theme = localStorage.getItem("theme");
+    const lightThemeButton = document.getElementById("light-theme-button");
+    const darkThemeButton = document.getElementById("dark-theme-button");
+    const systemThemeButton = document.getElementById("system-theme-button");
+
+    const activeMode = theme === "light" || theme === "dark" ? theme : "system";
+    lightThemeButton?.setAttribute("data-theme-active", String(activeMode === "light"));
+    darkThemeButton?.setAttribute("data-theme-active", String(activeMode === "dark"));
+    systemThemeButton?.setAttribute("data-theme-active", String(activeMode === "system"));
+  }
+
+  function animate() {
+    const animateElements = document.querySelectorAll(".animate");
+
+    animateElements.forEach((element, index) => {
+      setTimeout(() => {
+        element.classList.add("show");
+      }, index * 100);
+    });
+  }
+
+  function onScroll() {
+    if (window.scrollY > 0) {
+      document.documentElement.classList.add("scrolled");
+    } else {
+      document.documentElement.classList.remove("scrolled");
+    }
+  }
+
+  function scrollToTop(event) {
+    event.preventDefault();
+    window.scrollTo({
+      top: 0,
+      behavior: "smooth",
+    });
+  }
+
+  function toggleTheme(dark) {
+    const css = document.createElement("style");
+
+    css.appendChild(
+      document.createTextNode(
+        `* {
+             -webkit-transition: none !important;
+             -moz-transition: none !important;
+             -o-transition: none !important;
+             -ms-transition: none !important;
+             transition: none !important;
+          }
+        `,
+      ),
+    );
+
+    document.head.appendChild(css);
+
+    if (dark) {
+      document.documentElement.classList.add("dark");
+    } else {
+      document.documentElement.classList.remove("dark");
+    }
+
+    const themeMeta = document.querySelector('meta[name="theme-color"]');
+    if (themeMeta) {
+      themeMeta.setAttribute("content", dark ? "#09090b" : "#f8fafc");
+    }
+
+    window.getComputedStyle(css).opacity;
+    document.head.removeChild(css);
+
+    setGiscusTheme();
+  }
+
+  function preloadTheme() {
+    const userTheme = localStorage.theme;
+
+    if (userTheme === "light" || userTheme === "dark") {
+      toggleTheme(userTheme === "dark");
+    } else {
+      toggleTheme(window.matchMedia("(prefers-color-scheme: dark)").matches);
+    }
+  }
+
+  function addCopyCodeButtons() {
+    const copyIcon = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`;
+    const checkIcon = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>`;
+
+    for (const btn of document.querySelectorAll("[data-copy-btn]")) {
+      if (btn.dataset.bound === "true") continue;
+      btn.dataset.bound = "true";
+      btn.addEventListener("click", async () => {
+        const text = btn.getAttribute("data-copy-text") || "";
+        await navigator.clipboard.writeText(text);
+        const span = btn.querySelector("span");
+        const copiedLabel = btn.getAttribute("data-label-copied") || "Copied";
+        const copyLabel = btn.getAttribute("data-label-copy") || "Copy";
+        if (span) span.textContent = copiedLabel;
+        setTimeout(() => {
+          if (span) span.textContent = copyLabel;
+        }, 1800);
+      });
+    }
+
+    const codeBlocks = Array.from(document.querySelectorAll("article pre"));
+    for (const codeBlock of codeBlocks) {
+      if (codeBlock.dataset.copyBound === "true") continue;
+      codeBlock.dataset.copyBound = "true";
+      const wrapper = document.createElement("div");
+      wrapper.style.position = "relative";
+
+      const copyButton = document.createElement("button");
+      copyButton.type = "button";
+      copyButton.setAttribute("aria-label", "Copy code");
+      copyButton.innerHTML = copyIcon;
+      copyButton.className = "copy-code";
+
+      codeBlock.setAttribute("tabindex", "0");
+      codeBlock.parentNode?.insertBefore(wrapper, codeBlock);
+      wrapper.appendChild(codeBlock);
+      wrapper.appendChild(copyButton);
+
+      copyButton.addEventListener("click", async () => {
+        const textToCopy = codeBlock.innerText;
+        await navigator.clipboard.writeText(textToCopy);
+        copyButton.innerHTML = checkIcon;
+        setTimeout(() => {
+          copyButton.innerHTML = copyIcon;
+        }, 1800);
+      });
+    }
+  }
+
+  const setGiscusTheme = () => {
+    const giscus = document.querySelector(".giscus-frame");
+
+    const isDark = document.documentElement.classList.contains("dark");
+
+    if (giscus) {
+      const url = new URL(giscus.src);
+      url.searchParams.set("theme", isDark ? "dark" : "light");
+      giscus.src = url.toString();
+    }
+  };
+
+  document.addEventListener("DOMContentLoaded", () => init());
+  document.addEventListener("astro:after-swap", () => init());
+  preloadTheme();
+</script>

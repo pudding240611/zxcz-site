@@ -1,0 +1,222 @@
+@import 'tailwindcss';
+
+@plugin '@tailwindcss/typography';
+
+@custom-variant dark (&:is(.dark *));
+
+@theme {
+  --font-sans: Geist Sans, ui-sans-serif, system-ui, -apple-system, sans-serif,
+    'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+  --font-mono: Geist Mono, ui-monospace, SFMono-Regular, Menlo, Monaco,
+    Consolas, 'Liberation Mono', 'Courier New', monospace;
+}
+
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-zinc-200, currentColor);
+  }
+}
+
+@layer utilities {
+  html {
+    overflow-y: auto;
+    color-scheme: light;
+    scroll-padding-top: 96px;
+    scroll-behavior: smooth;
+  }
+
+  html.dark {
+    color-scheme: dark;
+  }
+
+  html,
+  body {
+    @apply min-h-full;
+  }
+
+  body {
+    @apply font-sans antialiased;
+    @apply flex min-h-screen flex-col overflow-x-clip;
+    @apply bg-[#F8FAFC] text-zinc-700 dark:bg-[#09090B] dark:text-zinc-300;
+    background-image: radial-gradient(
+      ellipse 80% 45% at 50% -10%,
+      rgba(56, 189, 248, 0.08),
+      transparent 70%
+    );
+  }
+
+  html:not(.dark) body {
+    background-image: radial-gradient(
+      ellipse 85% 48% at 50% -12%,
+      rgba(2, 132, 199, 0.09),
+      transparent 68%
+    );
+  }
+
+  header {
+    @apply fixed left-0 right-0 top-0 z-50 border-b border-zinc-200/85 py-3.5 dark:border-zinc-800/80;
+    @apply bg-[#F8FAFC]/85 dark:bg-[#09090B]/80;
+    @apply backdrop-blur-md;
+  }
+
+  main {
+    @apply flex-1 pb-20 pt-24 sm:pt-28;
+  }
+
+  footer {
+    @apply border-t border-zinc-200/80 py-8 text-sm dark:border-zinc-800/80;
+  }
+
+  article {
+    @apply prose prose-zinc max-w-full dark:prose-invert prose-img:mx-auto prose-img:my-auto prose-img:rounded-xl;
+    @apply prose-headings:font-semibold prose-headings:tracking-tight;
+    @apply prose-headings:text-zinc-900 dark:prose-headings:text-zinc-100;
+    @apply prose-code:font-mono prose-code:text-[0.86em] prose-code:before:content-none prose-code:after:content-none;
+  }
+
+  article :not(pre) > code {
+    @apply rounded-md border border-zinc-200/90 bg-zinc-100/90 px-1.5 py-0.5 font-normal text-zinc-900 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100;
+  }
+}
+
+@layer utilities {
+  article a {
+    @apply font-sans text-zinc-900 underline decoration-sky-500/40 underline-offset-[3px] dark:text-zinc-100 dark:decoration-sky-400/40;
+    @apply transition-colors duration-200 ease-in-out;
+  }
+  article a:hover {
+    @apply text-sky-600 decoration-sky-500 dark:text-sky-400 dark:decoration-sky-400;
+  }
+}
+
+/* Subtle architectural grid background helper */
+.bg-grid-pattern {
+  background-size: 32px 32px;
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+}
+
+html:not(.dark) .bg-grid-pattern {
+  background-image:
+    linear-gradient(to right, rgba(9, 9, 11, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(9, 9, 11, 0.04) 1px, transparent 1px);
+}
+
+/* GitHub Heatmap Palette (Light & Dark matching #38BDF8 sky-cyan) */
+.gh-cell {
+  stroke: rgba(24, 24, 27, 0.06);
+  stroke-width: 1;
+  transition: opacity 150ms ease;
+}
+.gh-cell:hover {
+  opacity: 0.8;
+}
+.gh-level-0 { fill: #e4e4e7; }
+.gh-level-1 { fill: #bae6fd; }
+.gh-level-2 { fill: #38bdf8; }
+.gh-level-3 { fill: #0284c7; }
+.gh-level-4 { fill: #0369a1; }
+
+.gh-legend-0 { background-color: #e4e4e7; }
+.gh-legend-1 { background-color: #bae6fd; }
+.gh-legend-2 { background-color: #38bdf8; }
+.gh-legend-3 { background-color: #0284c7; }
+.gh-legend-4 { background-color: #0369a1; }
+
+html.dark .gh-cell {
+  stroke: rgba(255, 255, 255, 0.05);
+}
+html.dark .gh-level-0 { fill: #18181b; }
+html.dark .gh-level-1 { fill: #0c4a6e; }
+html.dark .gh-level-2 { fill: #0284c7; }
+html.dark .gh-level-3 { fill: #38bdf8; }
+html.dark .gh-level-4 { fill: #7dd3fc; }
+
+html.dark .gh-legend-0 { background-color: #18181b; border: 1px solid #27272a; }
+html.dark .gh-legend-1 { background-color: #0c4a6e; }
+html.dark .gh-legend-2 { background-color: #0284c7; }
+html.dark .gh-legend-3 { background-color: #38bdf8; }
+html.dark .gh-legend-4 { background-color: #7dd3fc; }
+
+.animate {
+  @apply -translate-y-2 opacity-0;
+  @apply transition-all duration-300 ease-out;
+}
+
+.animate.show {
+  @apply translate-y-0 opacity-100;
+}
+
+html #back-to-top {
+  @apply pointer-events-none opacity-0;
+}
+
+html.scrolled #back-to-top {
+  @apply pointer-events-auto opacity-100;
+}
+
+/* Shiki code blocks */
+pre {
+  @apply max-w-full overflow-x-auto rounded-xl border border-zinc-200 px-4 py-4 sm:px-5 dark:border-zinc-800;
+}
+
+.terminal-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+.terminal-scroll::-webkit-scrollbar {
+  height: 5px;
+}
+.terminal-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.terminal-scroll::-webkit-scrollbar-thumb {
+  background-color: #cbd5e1;
+  border-radius: 999px;
+}
+
+html.dark .terminal-scroll {
+  scrollbar-color: #3f3f46 transparent;
+}
+html.dark .terminal-scroll::-webkit-scrollbar-thumb {
+  background-color: #3f3f46;
+}
+
+button[data-theme-active="true"] {
+  @apply border-sky-500/40 bg-sky-500/10 text-sky-600 dark:border-sky-400/40 dark:bg-sky-400/15 dark:text-sky-400;
+}
+
+:root {
+  --astro-code-foreground: #09090b;
+  --astro-code-background: #f4f4f5;
+  --astro-code-token-comment: #71717a;
+  --astro-code-token-keyword: #0284c7;
+  --astro-code-token-string: #059669;
+  --astro-code-token-function: #4f46e5;
+  --astro-code-token-constant: #d97706;
+  --astro-code-token-parameter: #2563eb;
+  --astro-code-token-string-expression: #9333ea;
+  --astro-code-token-punctuation: #52525b;
+}
+
+.dark {
+  --astro-code-foreground: #e4e4e7;
+  --astro-code-background: #111114;
+  --astro-code-token-comment: #71717a;
+  --astro-code-token-keyword: #38bdf8;
+  --astro-code-token-string: #34d399;
+  --astro-code-token-function: #a78bfa;
+  --astro-code-token-constant: #fbbf24;
+  --astro-code-token-parameter: #60a5fa;
+  --astro-code-token-string-expression: #f472b6;
+  --astro-code-token-punctuation: #a1a1aa;
+}
+
+.copy-code {
+  @apply absolute right-3 top-3 grid size-8 place-content-center rounded-md border border-zinc-300 bg-white/90 text-center text-xs transition-colors duration-200 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900/90 dark:hover:bg-zinc-800;
+}

@@ -1,0 +1,201 @@
+---
+import Container from "@components/Container.astro";
+import { SITE } from "@consts";
+import {
+  LOCALE_LABELS,
+  LOCALE_OPTIONS,
+  localizedPath,
+  switchLocalePath,
+  t,
+  type Locale,
+} from "@i18n/index";
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const copy = t(locale);
+const currentPath = Astro.url.pathname;
+
+const navLinks = [
+  { href: localizedPath(locale, "/projects"), label: copy.navProjects },
+  { href: localizedPath(locale, "/blog"), label: copy.navNotes },
+  { href: localizedPath(locale, "/about"), label: copy.navAbout },
+];
+---
+
+<header data-pagefind-ignore>
+  <Container>
+    <div class="flex items-center justify-between gap-2">
+      <a
+        href={localizedPath(locale, "/")}
+        class="group flex shrink-0 items-center gap-1.5 sm:gap-2.5 no-underline"
+      >
+        <img
+          src="/logo.svg"
+          alt="zxcz"
+          width="26"
+          height="26"
+          class="size-6 rounded-[6px] ring-1 ring-black/10 transition-transform duration-200 group-hover:scale-105 sm:size-7 dark:ring-white/15"
+        />
+        <span class="whitespace-nowrap text-sm font-semibold tracking-tight text-zinc-900 sm:text-base dark:text-white">
+          {SITE.TITLE}
+        </span>
+        <span class="hidden rounded-full border border-sky-600/20 bg-sky-500/10 px-2 py-0.5 font-mono text-[11px] font-medium text-sky-700 sm:inline-block dark:border-sky-400/25 dark:bg-sky-400/10 dark:text-sky-400">
+          zxcz.de
+        </span>
+      </a>
+
+      <nav class="flex shrink-0 items-center gap-0.5 sm:gap-1.5 text-xs sm:text-sm">
+        {
+          navLinks.map((item) => {
+            const active =
+              currentPath === item.href || currentPath.startsWith(`${item.href}/`);
+            return (
+              <a
+                href={item.href}
+                class:list={[
+                  "whitespace-nowrap rounded-md px-1.5 py-1.5 font-medium transition-colors sm:px-2.5",
+                  active
+                    ? "bg-zinc-200/80 text-zinc-950 dark:bg-zinc-800/90 dark:text-white"
+                    : "text-zinc-600 hover:bg-zinc-200/50 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-zinc-800/60 dark:hover:text-white",
+                ]}
+              >
+                {item.label}
+              </a>
+            );
+          })
+        }
+
+        <span class="mx-1 hidden h-4 w-px bg-zinc-200 sm:inline-block dark:bg-zinc-800" aria-hidden="true"></span>
+
+        {/* Scalable Language Dropdown */}
+        <details id="lang-menu" class="relative shrink-0">
+          <summary
+            aria-label={locale === "zh" ? "选择语言" : "Select language"}
+            class="flex cursor-pointer list-none items-center gap-1 whitespace-nowrap rounded-md border border-zinc-200/90 bg-white px-1.5 py-1 font-mono text-[11px] font-medium text-zinc-700 shadow-2xs transition-colors hover:border-sky-500/40 hover:text-sky-700 sm:px-2.5 sm:text-xs dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-sky-400/40 dark:hover:text-sky-400"
+          >
+            <svg
+              class="hidden size-3.5 opacity-75 sm:block"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="12" r="10"></circle>
+              <path d="M2 12h20"></path>
+              <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+            </svg>
+            <span>{LOCALE_LABELS[locale]}</span>
+            <svg
+              class="size-3 opacity-60"
+              viewBox="0 0 20 20"
+              fill="currentColor"
+              aria-hidden="true"
+            >
+              <path
+                fill-rule="evenodd"
+                d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.168l3.71-3.938a.75.75 0 1 1 1.08 1.04l-4.25 4.5a.75.75 0 0 1-1.08 0l-4.25-4.5a.75.75 0 0 1 .02-1.06Z"
+                clip-rule="evenodd"
+              ></path>
+            </svg>
+          </summary>
+
+          <ul
+            role="menu"
+            class="absolute right-0 z-50 mt-2 min-w-36 overflow-hidden rounded-xl border border-zinc-200 bg-white p-1.5 shadow-xl shadow-zinc-950/10 dark:border-zinc-800 dark:bg-[#111114] dark:shadow-black/50"
+          >
+            {
+              LOCALE_OPTIONS.map((opt) => {
+                const isActive = opt.code === locale;
+                const href = switchLocalePath(currentPath, opt.code);
+                return (
+                  <li role="none">
+                    <a
+                      role="menuitem"
+                      href={href}
+                      aria-current={isActive ? "true" : undefined}
+                      class:list={[
+                        "flex items-center justify-between gap-3 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs transition-colors",
+                        isActive
+                          ? "bg-sky-500/10 font-semibold text-sky-700 dark:bg-sky-400/15 dark:text-sky-300"
+                          : "text-zinc-700 hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-300 dark:hover:bg-zinc-800/80 dark:hover:text-white",
+                      ]}
+                    >
+                      <span>{opt.nativeName}</span>
+                      <span class="font-mono text-[10px] opacity-65">{opt.short}</span>
+                    </a>
+                  </li>
+                );
+              })
+            }
+          </ul>
+        </details>
+
+        {/* Quick Light/Dark Theme Toggle */}
+        <button
+          id="header-theme-toggle"
+          type="button"
+          aria-label={locale === "zh" ? "切换明暗主题" : "Toggle light or dark theme"}
+          title={locale === "zh" ? "切换明暗主题" : "Toggle theme"}
+          class="flex size-7 shrink-0 items-center justify-center rounded-md border border-zinc-200/90 bg-white text-zinc-600 shadow-2xs transition-colors hover:border-sky-500/40 hover:text-sky-600 sm:size-8 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:border-sky-400/40 dark:hover:text-sky-400"
+        >
+          <svg
+            class="hidden size-3.5 dark:block"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <circle cx="12" cy="12" r="5"></circle>
+            <line x1="12" y1="1" x2="12" y2="3"></line>
+            <line x1="12" y1="21" x2="12" y2="23"></line>
+            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+            <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+            <line x1="1" y1="12" x2="3" y2="12"></line>
+            <line x1="21" y1="12" x2="23" y2="12"></line>
+            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+            <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+          </svg>
+          <svg
+            class="block size-3.5 dark:hidden"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+        </button>
+
+        {/* Search Trigger */}
+        <button
+          id="magnifying-glass"
+          type="button"
+          aria-label={copy.search}
+          class="flex size-7 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-zinc-200/90 bg-white text-xs font-medium text-zinc-600 shadow-2xs transition-colors hover:border-sky-500/40 hover:text-sky-700 sm:h-8 sm:w-auto sm:px-2.5 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:border-sky-400/40 dark:hover:text-sky-400"
+        >
+          <svg height="14" viewBox="0 0 16 16" width="14" fill="currentColor" aria-hidden="true">
+            <path
+              fill-rule="evenodd"
+              clip-rule="evenodd"
+              d="M3.5 7C3.5 5.067 5.067 3.5 7 3.5C8.933 3.5 10.5 5.067 10.5 7C10.5 7.88461 10.1718 8.69256 9.63058 9.30876L9.30876 9.63058C8.69256 10.1718 7.88461 10.5 7 10.5C5.067 10.5 3.5 8.933 3.5 7ZM9.96544 11.0261C9.13578 11.6382 8.11014 12 7 12C4.23858 12 2 9.76142 2 7C2 4.23858 4.23858 2 7 2C9.76142 2 12 4.23858 12 7C12 8.11014 11.6382 9.13578 11.0261 9.96544L14.0303 12.9697L14.5607 13.5L13.5 14.5607L12.9697 14.0303L9.96544 11.0261Z"
+            ></path>
+          </svg>
+          <span class="hidden md:inline">{copy.search}</span>
+          <kbd class="hidden rounded border border-zinc-200 bg-zinc-100 px-1 font-mono text-[10px] text-zinc-500 lg:inline dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-400">
+            ⌘K
+          </kbd>
+        </button>
+      </nav>
+    </div>
+  </Container>
+</header>

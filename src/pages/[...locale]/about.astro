@@ -1,0 +1,170 @@
+---
+import { getCollection, render } from "astro:content";
+import Layout from "@layouts/Layout.astro";
+import Container from "@components/Container.astro";
+import GitHubHeatmap from "@components/GitHubHeatmap.astro";
+import { SITE, SOCIALS } from "@consts";
+import {
+  getEntryLocale,
+  localeStaticPaths,
+  localizedPath,
+  t,
+  type Locale,
+} from "@i18n/index";
+
+export const getStaticPaths = localeStaticPaths;
+
+const { locale } = Astro.props as { locale: Locale };
+const copy = t(locale);
+
+const entries = await getCollection("about");
+const entry =
+  entries.find((e) => getEntryLocale(e.id) === locale) ?? entries[0];
+const { Content } = await render(entry);
+
+const labels =
+  locale === "zh"
+    ? {
+        focus: "关注方向",
+        links: "链接与订阅",
+        projectsBtn: "查看开源项目",
+        blogBtn: "阅读博客随笔",
+        rss: "RSS 订阅",
+      }
+    : {
+        focus: "Focus Areas",
+        links: "Links & Feeds",
+        projectsBtn: "Explore Projects",
+        blogBtn: "Read the Blog",
+        rss: "RSS Feed",
+      };
+---
+
+<Layout title={copy.aboutTitle} description={entry.data.description} locale={locale}>
+  <Container>
+    <div class="space-y-8 sm:space-y-12" data-pagefind-body>
+      {/* Profile Hero Card */}
+      <section class="animate relative overflow-hidden rounded-2xl border border-zinc-200 bg-white/90 shadow-lg shadow-zinc-950/5 dark:border-zinc-800/90 dark:bg-zinc-900/65 dark:shadow-black/40">
+        <div class="bg-grid-pattern p-6 sm:p-8 lg:p-10">
+          <div class="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
+            <div class="flex items-start gap-4 sm:items-center">
+              <img
+                src="/logo.svg"
+                alt="zxcz"
+                width="64"
+                height="64"
+                class="size-14 shrink-0 rounded-2xl ring-1 ring-black/10 sm:size-16 dark:ring-white/15"
+              />
+              <div class="space-y-1.5">
+                <div class="flex flex-wrap items-center gap-2">
+                  <h1 class="text-2xl font-semibold tracking-tight text-zinc-950 sm:text-3xl dark:text-white">
+                    {entry.data.title}
+                  </h1>
+                  {
+                    entry.data.role && (
+                      <span class="rounded-full border border-sky-500/30 bg-sky-500/10 px-2.5 py-0.5 font-mono text-[11px] font-medium text-sky-700 dark:border-sky-400/30 dark:bg-sky-400/10 dark:text-sky-300">
+                        {entry.data.role}
+                      </span>
+                    )
+                  }
+                </div>
+                <p class="max-w-2xl text-sm leading-relaxed text-zinc-600 sm:text-base dark:text-zinc-300">
+                  {entry.data.subtitle}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div class="mt-6 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap">
+            <a
+              href={localizedPath(locale, "/projects")}
+              class="inline-flex items-center justify-center gap-2 rounded-lg bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-sky-600 hover:text-white dark:bg-white dark:text-zinc-950 dark:hover:bg-sky-400 dark:hover:text-zinc-950"
+            >
+              <span>{labels.projectsBtn}</span>
+              <span aria-hidden="true">&rarr;</span>
+            </a>
+            <a
+              href={localizedPath(locale, "/blog")}
+              class="inline-flex items-center justify-center gap-2 rounded-lg border border-zinc-200 bg-white px-4 py-2.5 text-sm font-medium text-zinc-800 transition-colors hover:border-sky-500/40 hover:text-sky-600 dark:border-zinc-700/80 dark:bg-zinc-950/70 dark:text-zinc-200 dark:hover:border-sky-400/40 dark:hover:text-sky-400"
+            >
+              <span>{labels.blogBtn}</span>
+            </a>
+          </div>
+        </div>
+      </section>
+
+      {/* Main Content + Sidebar */}
+      <div class="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_280px] lg:items-start">
+        <div class="min-w-0 rounded-2xl border border-zinc-200 bg-white/85 p-5 sm:p-8 dark:border-zinc-800/90 dark:bg-zinc-900/45">
+          <article class="animate">
+            <Content />
+          </article>
+        </div>
+
+        <aside class="space-y-5">
+          {
+            entry.data.focus && entry.data.focus.length > 0 && (
+              <div class="animate rounded-2xl border border-zinc-200 bg-white/85 p-5 dark:border-zinc-800/90 dark:bg-zinc-900/55">
+                <h2 class="mb-3 font-mono text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                  {labels.focus}
+                </h2>
+                <div class="flex flex-wrap gap-2">
+                  {entry.data.focus.map((item) => (
+                    <span class="rounded-md border border-zinc-200/90 bg-zinc-100/80 px-2.5 py-1 font-mono text-xs text-zinc-700 dark:border-zinc-800 dark:bg-zinc-950/70 dark:text-zinc-300">
+                      {item}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )
+          }
+
+          <div class="animate rounded-2xl border border-zinc-200 bg-white/85 p-5 dark:border-zinc-800/90 dark:bg-zinc-900/55">
+            <h2 class="mb-3 font-mono text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+              {labels.links}
+            </h2>
+            <ul class="space-y-2 text-sm">
+              {
+                SOCIALS.map((social) => (
+                  <li>
+                    <a
+                      href={social.HREF}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="flex items-center justify-between rounded-lg border border-zinc-200/80 bg-zinc-50/80 px-3 py-2 font-mono text-xs text-zinc-700 transition-colors hover:border-sky-500/40 hover:text-sky-600 dark:border-zinc-800 dark:bg-zinc-950/60 dark:text-zinc-300 dark:hover:border-sky-400/40 dark:hover:text-sky-400"
+                    >
+                      <span>{social.NAME}</span>
+                      <span aria-hidden="true">↗</span>
+                    </a>
+                  </li>
+                ))
+              }
+              <li>
+                <a
+                  href={`mailto:${SITE.EMAIL}`}
+                  class="flex items-center justify-between rounded-lg border border-zinc-200/80 bg-zinc-50/80 px-3 py-2 font-mono text-xs text-zinc-700 transition-colors hover:border-sky-500/40 hover:text-sky-600 dark:border-zinc-800 dark:bg-zinc-950/60 dark:text-zinc-300 dark:hover:border-sky-400/40 dark:hover:text-sky-400"
+                >
+                  <span>{SITE.EMAIL}</span>
+                  <span aria-hidden="true">↗</span>
+                </a>
+              </li>
+              <li>
+                <a
+                  href="/rss.xml"
+                  class="flex items-center justify-between rounded-lg border border-zinc-200/80 bg-zinc-50/80 px-3 py-2 font-mono text-xs text-zinc-700 transition-colors hover:border-sky-500/40 hover:text-sky-600 dark:border-zinc-800 dark:bg-zinc-950/60 dark:text-zinc-300 dark:hover:border-sky-400/40 dark:hover:text-sky-400"
+                >
+                  <span>{labels.rss}</span>
+                  <span aria-hidden="true">&rarr;</span>
+                </a>
+              </li>
+            </ul>
+          </div>
+        </aside>
+      </div>
+
+      <div class="animate">
+        <GitHubHeatmap locale={locale} />
+      </div>
+    </div>
+  </Container>
+</Layout>

@@ -1,0 +1,63 @@
+---
+import type { CollectionEntry } from "astro:content";
+import Layout from "@layouts/Layout.astro";
+import Container from "@components/Container.astro";
+import ArrowCard from "@components/ArrowCard.astro";
+import BackToPrevious from "@components/BackToPrevious.astro";
+import {
+  getLocalizedCollection,
+  LOCALES,
+  localizedPath,
+  t,
+  type Locale,
+} from "@i18n/index";
+
+export async function getStaticPaths() {
+  const paths = [];
+  for (const locale of LOCALES) {
+    const posts = await getLocalizedCollection("blog", locale);
+    const tags = [...new Set(posts.flatMap((post) => post.data.tags || []))];
+    for (const tag of tags) {
+      paths.push({
+        params: {
+          locale: locale === "en" ? undefined : locale,
+          id: tag,
+        },
+        props: {
+          tag,
+          locale,
+          posts: posts
+            .filter((post) => post.data.tags?.includes(tag))
+            .sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf()),
+        },
+      });
+    }
+  }
+  return paths;
+}
+
+type Props = {
+  tag: string;
+  locale: Locale;
+  posts: Array<CollectionEntry<"blog"> & { slug: string }>;
+};
+
+const { tag, locale, posts } = Astro.props;
+const copy = t(locale);
+---
+
+<Layout title={`#${tag}`} description={copy.taggedWith(tag)} locale={locale}>
+  <Container>
+    <div class="space-y-8" data-pagefind-ignore>
+      <BackToPrevious href={localizedPath(locale, "/tags")}>
+        {copy.allTags}
+      </BackToPrevious>
+      <h1 class="animate text-2xl font-semibold tracking-tight text-zinc-950 dark:text-white">
+        {copy.taggedWith(tag)}
+      </h1>
+      <div class="animate grid grid-cols-1 gap-4 md:grid-cols-2">
+        {posts.map((post) => <ArrowCard entry={post} locale={locale} />)}
+      </div>
+    </div>
+  </Container>
+</Layout>

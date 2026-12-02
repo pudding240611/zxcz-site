@@ -1,0 +1,52 @@
+---
+title: "zxcz Code"
+description: "Self-hosted workspace for coding agents. Run Codex, Claude Code, and ACP agents on your own host with remote runners, multi-agent workflows, and desktop, web, and mobile clients."
+date: "2026-12-02"
+status: "active"
+featured: true
+license: "MIT"
+platforms: ["macOS", "Linux", "Windows", "Web", "iOS", "Android"]
+tags: ["AI Agents", "TypeScript", "Electron", "React Native", "Self-Hosted"]
+repoURL: "https://github.com/pudding240611/t3code"
+demoURL: "https://github.com/pudding240611/t3code/releases"
+installCmd: |
+  git clone --branch personal/remote-workspace https://github.com/pudding240611/t3code.git zxcz-code
+  cd zxcz-code && vp i && vp run dev
+highlights:
+  - badge: "01 · Remote"
+    title: "WebCodex Remote Runner"
+    description: "Bind a project to a remote runner so agents read, edit, build, and test in a remote checkout while built-in Git and terminal stay attached to your local workspace."
+  - badge: "02 · Orchestration"
+    title: "Multi-Agent Workflows"
+    description: "Split planning, implementation, and verification across multiple provider instances with built-in review and end-to-end personal development workflows."
+  - badge: "03 · Routing"
+    title: "Quota-Aware Model Selection"
+    description: "Assign ordered candidate models per workflow role so high-reasoning models run first when quota allows, with transparent selection rationale in every run log."
+  - badge: "04 · Multi-Surface"
+    title: "Desktop, Web & Mobile Sync"
+    description: "One self-hosted Node WebSocket server synchronizes live threads across desktop, browser, and mobile over LAN or Tailscale."
+---
+
+## Architecture Overview
+
+**zxcz Code** keeps your source repositories, credentials, and agent CLIs (`codex`, `claude`, and any ACP-compatible agent) strictly on your own Linux development host or VPS.
+
+Start a coding session at your desk, let agents run builds or tests on a bound remote runner, and inspect diffs or approve the next step from your phone while away.
+
+## Remote Access via Tailscale
+
+When your development host and phone are on the same Tailscale tailnet, launch the server in share mode and open the one-time pairing URL printed in the terminal:
+
+```sh
+vp run dev --share
+```
+
+All client surfaces (Web, Desktop, iOS, and Android) connect to the same live session state without uploading repositories to third-party cloud runners.
+
+## Packaging & Releases
+
+CLI archives and platform artifacts are built via GitHub Actions on the `build/cli` branch (supporting Linux x64, Linux arm64, and macOS arm64). Prebuilt packages and release notes are published on [GitHub Releases](https://github.com/pudding240611/t3code/releases).
+
+## License & Attribution
+
+zxcz Code is an unofficial fork based on the MIT-licensed [T3 Code](https://github.com/pingdotgg/t3code) source code, independently maintained by **zxcz**. T3 Tools, Inc. has no affiliation with this project and does not maintain or endorse it.

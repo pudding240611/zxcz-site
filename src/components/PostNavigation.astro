@@ -1,0 +1,71 @@
+---
+import { localizedPath, stripLocaleFromId, type Locale } from "@i18n/index";
+
+const { prevPost, nextPost, locale = "en" } = Astro.props as {
+  prevPost?: { id: string; data: { title: string } };
+  nextPost?: { id: string; data: { title: string } };
+  locale?: Locale;
+};
+---
+
+<div class="grid grid-cols-2 gap-3">
+  {
+    prevPost?.id ? (
+      <a
+        href={localizedPath(locale, `/blog/${stripLocaleFromId(prevPost.id)}`)}
+        class="group relative flex flex-nowrap rounded-xl border border-zinc-200 px-4 py-3 pl-10 no-underline transition-colors duration-200 hover:border-zinc-300 hover:bg-zinc-100/70 dark:border-zinc-800 dark:hover:border-zinc-700 dark:hover:bg-zinc-900"
+      >
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 24 24"
+          class="absolute left-3 top-1/2 size-4 -translate-y-1/2 fill-none stroke-current stroke-2"
+        >
+          <line
+            x1="5"
+            y1="12"
+            x2="19"
+            y2="12"
+            class="translate-x-2 scale-x-0 transition-transform duration-200 group-hover:translate-x-0 group-hover:scale-x-100"
+          />
+          <polyline
+            points="12 5 5 12 12 19"
+            class="translate-x-1 transition-transform duration-200 group-hover:translate-x-0"
+          />
+        </svg>
+        <div class="flex items-center text-sm font-medium">{prevPost.data.title}</div>
+      </a>
+    ) : (
+      <div class="invisible" />
+    )
+  }
+
+  {
+    nextPost?.id ? (
+      <a
+        href={localizedPath(locale, `/blog/${stripLocaleFromId(nextPost.id)}`)}
+        class="group relative flex grow flex-row-reverse flex-nowrap rounded-xl border border-zinc-200 px-4 py-3 pr-10 no-underline transition-colors duration-200 hover:border-zinc-300 hover:bg-zinc-100/70 dark:border-zinc-800 dark:hover:border-zinc-700 dark:hover:bg-zinc-900"
+      >
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 24 24"
+          class="absolute right-3 top-1/2 size-4 -translate-y-1/2 fill-none stroke-current stroke-2"
+        >
+          <line
+            x1="5"
+            y1="12"
+            x2="19"
+            y2="12"
+            class="translate-x-2 scale-x-0 transition-transform duration-200 group-hover:translate-x-0 group-hover:scale-x-100"
+          />
+          <polyline
+            points="12 5 19 12 12 19"
+            class="-translate-x-1 transition-transform duration-200 group-hover:translate-x-0"
+          />
+        </svg>
+        <div class="flex items-center text-sm font-medium">{nextPost.data.title}</div>
+      </a>
+    ) : (
+      <div class="invisible" />
+    )
+  }
+</div>

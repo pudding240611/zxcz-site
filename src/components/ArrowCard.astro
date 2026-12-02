@@ -1,0 +1,87 @@
+---
+import type { CollectionEntry } from "astro:content";
+import { localizedPath, stripLocaleFromId, type Locale } from "@i18n/index";
+import { getGitHubRepoMeta } from "@lib/github";
+
+type Props = {
+  entry: CollectionEntry<"blog"> | CollectionEntry<"projects">;
+  locale: Locale;
+  featured?: boolean;
+};
+
+const { entry, locale, featured = false } = Astro.props;
+const slug = stripLocaleFromId(entry.id);
+const href = localizedPath(locale, `/${entry.collection}/${slug}`);
+const status = entry.collection === "projects" ? entry.data.status : undefined;
+const tags = entry.data.tags ?? [];
+const repoMeta =
+  entry.collection === "projects" && entry.data.repoURL
+    ? await getGitHubRepoMeta(entry.data.repoURL)
+    : null;
+---
+
+<a
+  href={href}
+  class:list={[
+    "not-prose group relative flex h-full flex-col justify-between gap-4 rounded-2xl border p-5 transition-all duration-200",
+    featured
+      ? "border-sky-500/30 bg-gradient-to-br from-sky-500/[0.06] via-white to-white hover:border-sky-500/55 dark:border-sky-400/25 dark:from-sky-400/[0.07] dark:via-zinc-900/80 dark:to-zinc-900/60 dark:hover:border-sky-400/50"
+      : "border-zinc-200 bg-white/85 hover:border-zinc-300 hover:bg-white dark:border-zinc-800/90 dark:bg-zinc-900/55 dark:hover:border-zinc-700 dark:hover:bg-zinc-900/90",
+  ]}
+>
+  <div class="space-y-2.5">
+    <div class="flex items-start justify-between gap-3">
+      <div class="flex flex-wrap items-center gap-2">
+        <h3 class="text-base font-semibold tracking-tight text-zinc-950 transition-colors group-hover:text-sky-600 dark:text-zinc-100 dark:group-hover:text-sky-400">
+          {entry.data.title}
+        </h3>
+        {
+          status && (
+            <span class="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-mono text-[11px] leading-none text-emerald-700 dark:border-emerald-400/30 dark:bg-emerald-400/10 dark:text-emerald-300">
+              <span class="size-1.5 rounded-full bg-current"></span>
+              {status}
+            </span>
+          )
+        }
+        {
+          repoMeta?.latestRelease && (
+            <span class="rounded-full border border-sky-500/25 bg-sky-500/10 px-2 py-0.5 font-mono text-[11px] leading-none text-sky-700 dark:border-sky-400/25 dark:bg-sky-400/10 dark:text-sky-300">
+              {repoMeta.latestRelease}
+            </span>
+          )
+        }
+        {
+          repoMeta && repoMeta.stars > 0 && (
+            <span class="inline-flex items-center gap-1 font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
+              <span>★</span>
+              <span>{repoMeta.stars}</span>
+            </span>
+          )
+        }
+      </div>
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        viewBox="0 0 24 24"
+        class="mt-0.5 size-4 shrink-0 fill-none stroke-zinc-400 stroke-2 transition-all duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:stroke-sky-500 dark:group-hover:stroke-sky-400"
+      >
+        <path d="M7 17L17 7M7 7h10v10"></path>
+      </svg>
+    </div>
+
+    <p class="text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
+      {entry.data.description}
+    </p>
+  </div>
+
+  {
+    tags.length > 0 && (
+      <div class="flex flex-wrap gap-1.5 pt-1">
+        {tags.slice(0, 5).map((tag) => (
+          <span class="rounded-md border border-zinc-200/90 bg-zinc-100/80 px-2 py-0.5 font-mono text-[11px] text-zinc-600 dark:border-zinc-800 dark:bg-zinc-950/70 dark:text-zinc-400">
+            {tag}
+          </span>
+        ))}
+      </div>
+    )
+  }
+</a>

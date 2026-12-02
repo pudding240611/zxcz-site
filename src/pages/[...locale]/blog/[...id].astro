@@ -1,0 +1,105 @@
+---
+import { render, type CollectionEntry } from "astro:content";
+import Layout from "@layouts/Layout.astro";
+import Container from "@components/Container.astro";
+import FormattedDate from "@components/FormattedDate.astro";
+import { readingTime } from "@lib/utils";
+import BackToPrevious from "@components/BackToPrevious.astro";
+import PostNavigation from "@components/PostNavigation.astro";
+import TableOfContents from "@components/TableOfContents.astro";
+import {
+  getLocalizedCollection,
+  LOCALES,
+  localizedPath,
+  t,
+  type Locale,
+} from "@i18n/index";
+
+export async function getStaticPaths() {
+  const paths = [];
+  for (const locale of LOCALES) {
+    const posts = (await getLocalizedCollection("blog", locale)).sort(
+      (a, b) => b.data.date.valueOf() - a.data.date.valueOf(),
+    );
+    for (let i = 0; i < posts.length; i++) {
+      paths.push({
+        params: {
+          locale: locale === "en" ? undefined : locale,
+          id: posts[i].slug,
+        },
+        props: {
+          post: posts[i],
+          prevPost: posts[i - 1],
+          nextPost: posts[i + 1],
+          locale,
+        },
+      });
+    }
+  }
+  return paths;
+}
+
+type Props = {
+  post: CollectionEntry<"blog"> & { slug: string };
+  prevPost?: CollectionEntry<"blog"> & { slug: string };
+  nextPost?: CollectionEntry<"blog"> & { slug: string };
+  locale: Locale;
+};
+
+const { post, prevPost, nextPost, locale } = Astro.props;
+const copy = t(locale);
+const { Content, headings } = await render(post);
+---
+
+<Layout title={post.data.title} description={post.data.description} locale={locale}>
+  <Container narrow>
+    <div class="animate">
+      <BackToPrevious href={localizedPath(locale, "/blog")}>
+        {copy.backToNotes}
+      </BackToPrevious>
+    </div>
+
+    <div class="animate my-8 space-y-3">
+      <div class="flex items-center gap-2 font-mono text-xs text-zinc-500 dark:text-zinc-400">
+        <FormattedDate date={post.data.date} locale={locale} />
+        {
+          post.body && (
+            <>
+              <span>&bull;</span>
+              <span>{readingTime(post.body)}</span>
+            </>
+          )
+        }
+      </div>
+
+      <h1 class="text-3xl font-semibold tracking-tight text-zinc-950 sm:text-4xl dark:text-white">
+        {post.data.title}
+      </h1>
+
+      {
+        post.data.tags && post.data.tags.length > 0 && (
+          <div class="flex flex-wrap gap-2 pt-1">
+            {post.data.tags.map((tag) => (
+              <a
+                href={localizedPath(locale, `/tags/${tag}`)}
+                class="rounded-md border border-zinc-200 bg-zinc-100/80 px-2.5 py-1 font-mono text-xs text-zinc-700 transition-colors hover:border-sky-500/40 hover:text-sky-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-sky-400/40 dark:hover:text-sky-400"
+              >
+                #{tag}
+              </a>
+            ))}
+          </div>
+        )
+      }
+    </div>
+
+    {headings.length > 0 && <TableOfContents headings={headings} locale={locale} />}
+
+    <article class="animate" data-pagefind-body>
+      <h1 class="sr-only">{post.data.title}</h1>
+      <Content />
+      <div class="mt-20">
+        <PostNavigation prevPost={prevPost} nextPost={nextPost} locale={locale} />
+      </div>
+    </article>
+  </Container>
+</Layout>

@@ -1,0 +1,49 @@
+---
+import Layout from "@layouts/Layout.astro";
+import Container from "@components/Container.astro";
+import {
+  getLocalizedCollection,
+  localeStaticPaths,
+  localizedPath,
+  t,
+  type Locale,
+} from "@i18n/index";
+
+export const getStaticPaths = localeStaticPaths;
+
+const { locale } = Astro.props as { locale: Locale };
+const copy = t(locale);
+
+const posts = await getLocalizedCollection("blog", locale);
+const tags = [...new Set(posts.flatMap((post) => post.data.tags || []))].sort();
+---
+
+<Layout title={copy.tagsTitle} description={copy.tagsDescription} locale={locale}>
+  <Container>
+    <div class="space-y-8" data-pagefind-ignore>
+      <div class="animate space-y-2">
+        <h1 class="text-3xl font-semibold tracking-tight text-zinc-950 dark:text-white">
+          {copy.allTags}
+        </h1>
+        <p class="text-base text-zinc-600 dark:text-zinc-400">
+          {copy.tagsDescription}
+        </p>
+      </div>
+      <div class="animate flex flex-wrap gap-2.5">
+        {
+          tags.map((tag) => (
+            <a
+              href={localizedPath(locale, `/tags/${tag}`)}
+              class="rounded-lg border border-zinc-200 bg-white/80 px-3 py-1.5 font-mono text-sm text-zinc-800 transition-colors hover:border-sky-500/40 hover:text-sky-600 dark:border-zinc-800 dark:bg-zinc-900/60 dark:text-zinc-200 dark:hover:border-sky-400/40 dark:hover:text-sky-400"
+            >
+              #{tag}{" "}
+              <span class="text-xs text-zinc-500 dark:text-zinc-400">
+                ({posts.filter((post) => post.data.tags?.includes(tag)).length})
+              </span>
+            </a>
+          ))
+        }
+      </div>
+    </div>
+  </Container>
+</Layout>

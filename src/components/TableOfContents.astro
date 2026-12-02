@@ -1,0 +1,48 @@
+---
+import TableOfContentsHeading from "./TableOfContentsHeading.astro";
+import { t, type Locale } from "@i18n/index";
+
+const { headings, locale = "en" } = Astro.props as {
+  headings: Heading[];
+  locale?: Locale;
+};
+const toc = buildToc(headings);
+const copy = t(locale);
+
+export interface Heading {
+  depth: number;
+  slug: string;
+  text: string;
+}
+
+function buildToc(headings: Heading[]) {
+  const toc: Array<Heading & { subheadings: Heading[] }> = [];
+  const parentHeadings = new Map<number, Heading & { subheadings: Heading[] }>();
+  headings.forEach((h) => {
+    const heading = { ...h, subheadings: [] };
+    parentHeadings.set(heading.depth, heading);
+    if (heading.depth === 2) {
+      toc.push(heading);
+    } else {
+      parentHeadings.get(heading.depth - 1)?.subheadings.push(heading);
+    }
+  });
+  return toc;
+}
+---
+
+<details
+  open
+  class="animate group my-6 rounded-xl border border-zinc-200 bg-white/70 dark:border-zinc-800 dark:bg-zinc-900/50"
+>
+  <summary
+    class="cursor-pointer rounded-t-xl px-4 py-2.5 text-sm font-medium text-zinc-800 transition-colors hover:bg-zinc-100/80 dark:text-zinc-200 dark:hover:bg-zinc-800/60"
+  >
+    {copy.toc}
+  </summary>
+  <nav>
+    <ul class="py-2.5">
+      {toc.map((heading) => <TableOfContentsHeading heading={heading} />)}
+    </ul>
+  </nav>
+</details>

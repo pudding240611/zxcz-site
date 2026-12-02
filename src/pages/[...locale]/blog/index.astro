@@ -1,0 +1,88 @@
+---
+import type { CollectionEntry } from "astro:content";
+import Layout from "@layouts/Layout.astro";
+import Container from "@components/Container.astro";
+import ArrowCard from "@components/ArrowCard.astro";
+import {
+  getLocalizedCollection,
+  localeStaticPaths,
+  localizedPath,
+  t,
+  type Locale,
+} from "@i18n/index";
+
+export const getStaticPaths = localeStaticPaths;
+
+const { locale } = Astro.props as { locale: Locale };
+const copy = t(locale);
+
+const data = (await getLocalizedCollection("blog", locale)).sort(
+  (a, b) => b.data.date.valueOf() - a.data.date.valueOf(),
+);
+const allTags = [...new Set(data.flatMap((post) => post.data.tags || []))].sort();
+
+type Acc = Record<string, Array<CollectionEntry<"blog"> & { slug: string }>>;
+const posts = data.reduce((acc: Acc, post) => {
+  const year = post.data.date.getFullYear().toString();
+  if (!acc[year]) acc[year] = [];
+  acc[year].push(post);
+  return acc;
+}, {});
+
+const years = Object.keys(posts).sort((a, b) => parseInt(b) - parseInt(a));
+---
+
+<Layout title={copy.notesTitle} description={copy.notesDescription} locale={locale}>
+  <Container>
+    <div class="space-y-10" data-pagefind-ignore>
+      <div class="animate space-y-4">
+        <div class="space-y-2">
+          <h1 class="text-3xl font-semibold tracking-tight text-zinc-950 dark:text-white">
+            {copy.notesTitle}
+          </h1>
+          <p class="max-w-2xl text-base text-zinc-600 dark:text-zinc-400">
+            {copy.notesDescription}
+          </p>
+        </div>
+
+        {
+          allTags.length > 0 && (
+            <div class="flex flex-wrap items-center gap-2 pt-1">
+              <a
+                href={localizedPath(locale, "/tags")}
+                class="rounded-md border border-zinc-200 bg-white px-2.5 py-1 font-mono text-xs font-medium text-zinc-600 transition-colors hover:border-sky-500/40 hover:text-sky-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:border-sky-400/40 dark:hover:text-sky-400"
+              >
+                {copy.allTags}
+              </a>
+              {allTags.map((tag) => (
+                <a
+                  href={localizedPath(locale, `/tags/${tag}`)}
+                  class="rounded-md border border-zinc-200/90 bg-zinc-100/80 px-2.5 py-1 font-mono text-xs text-zinc-700 transition-colors hover:border-sky-500/40 hover:text-sky-600 dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-300 dark:hover:border-sky-400/40 dark:hover:text-sky-400"
+                >
+                  #{tag}
+                </a>
+              ))}
+            </div>
+          )
+        }
+      </div>
+
+      <div class="space-y-10">
+        {
+          years.map((year) => (
+            <section class="animate space-y-4">
+              <div class="font-mono text-sm font-semibold text-zinc-500 dark:text-zinc-400">
+                {year}
+              </div>
+              <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+                {posts[year].map((post) => (
+                  <ArrowCard entry={post} locale={locale} />
+                ))}
+              </div>
+            </section>
+          ))
+        }
+      </div>
+    </div>
+  </Container>
+</Layout>
