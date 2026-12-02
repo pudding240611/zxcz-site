@@ -1,4 +1,12 @@
-import type { Metadata, Site, Socials } from "@types";
+type Site = {
+  TITLE: string;
+  DESCRIPTION: string;
+  EMAIL: string;
+  NUM_POSTS_ON_HOMEPAGE: number;
+  NUM_PROJECTS_ON_HOMEPAGE: number;
+};
+
+type Socials = { NAME: string; HREF: string }[];
 
 export const SITE: Site = {
   TITLE: "zxcz",
@@ -7,22 +15,6 @@ export const SITE: Site = {
   EMAIL: "hello@zxcz.de",
   NUM_POSTS_ON_HOMEPAGE: 5,
   NUM_PROJECTS_ON_HOMEPAGE: 6,
-};
-
-export const HOME: Metadata = {
-  TITLE: "Home",
-  DESCRIPTION:
-    "zxcz — Open-source developer tools, multi-agent workflows, and personal projects.",
-};
-
-export const BLOG: Metadata = {
-  TITLE: "Notes",
-  DESCRIPTION: "Engineering notes, release logs, and thoughts on developer tooling.",
-};
-
-export const PROJECTS: Metadata = {
-  TITLE: "Projects",
-  DESCRIPTION: "Open-source developer tools and self-hosted software maintained by zxcz.",
 };
 
 export const SOCIALS: Socials = [

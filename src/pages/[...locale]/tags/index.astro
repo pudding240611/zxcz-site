@@ -4,6 +4,8 @@ import Container from "@components/Container.astro";
 import {
   getLocalizedCollection,
   localeStaticPaths,
+  LOCALES,
+  routeAlternates,
   localizedPath,
   t,
   type Locale,
@@ -18,7 +20,7 @@ const posts = await getLocalizedCollection("blog", locale);
 const tags = [...new Set(posts.flatMap((post) => post.data.tags || []))].sort();
 ---
 
-<Layout title={copy.tagsTitle} description={copy.tagsDescription} locale={locale}>
+<Layout title={copy.tagsTitle} description={copy.tagsDescription} locale={locale} alternates={routeAlternates("/tags", LOCALES)}>
   <Container>
     <div class="space-y-8" data-pagefind-ignore>
       <div class="animate space-y-2">

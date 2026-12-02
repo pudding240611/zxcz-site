@@ -7,56 +7,38 @@ export interface ContributionDay {
 export interface ContributionCalendar {
   username: string;
   total: number;
+  source: "api" | "html" | "unavailable";
+  fetchedAt: string;
+  activeDays: number;
   weeks: Array<Array<ContributionDay | null>>;
-  months: Array<{ label: string; weekIndex: number }>;
+  months: Array<{ monthIndex: number; weekIndex: number }>;
 }
-
-const MONTH_NAMES = [
-  "Jan",
-  "Feb",
-  "Mar",
-  "Apr",
-  "May",
-  "Jun",
-  "Jul",
-  "Aug",
-  "Sep",
-  "Oct",
-  "Nov",
-  "Dec",
-];
 
 const cache = new Map<string, Promise<ContributionCalendar>>();
 
 function buildWeeks(days: ContributionDay[]): {
   weeks: Array<Array<ContributionDay | null>>;
-  months: Array<{ label: string; weekIndex: number }>;
+  months: Array<{ monthIndex: number; weekIndex: number }>;
 } {
   if (days.length === 0) {
     return { weeks: [], months: [] };
   }
   const sorted = [...days].sort((a, b) => a.date.localeCompare(b.date));
   const weeks: Array<Array<ContributionDay | null>> = [];
-  let currentWeek: Array<ContributionDay | null> = Array(7).fill(null);
 
-  const firstDow = new Date(`${sorted[0].date}T00:00:00Z`).getUTCDay();
-  for (let i = 0; i < firstDow; i++) {
-    currentWeek[i] = null;
-  }
-
+  const dayMs = 86_400_000;
+  const firstDate = new Date(`${sorted[0].date}T00:00:00Z`);
+  const firstSunday = firstDate.valueOf() - firstDate.getUTCDay() * dayMs;
   for (const day of sorted) {
-    const dow = new Date(`${day.date}T00:00:00Z`).getUTCDay();
-    if (dow === 0 && currentWeek.some((cell) => cell !== null)) {
-      weeks.push(currentWeek);
-      currentWeek = Array(7).fill(null);
+    const date = new Date(`${day.date}T00:00:00Z`);
+    const weekIndex = Math.floor((date.valueOf() - firstSunday) / (7 * dayMs));
+    while (weeks.length <= weekIndex) {
+      weeks.push(Array(7).fill(null));
     }
-    currentWeek[dow] = day;
-  }
-  if (currentWeek.some((cell) => cell !== null)) {
-    weeks.push(currentWeek);
+    weeks[weekIndex][date.getUTCDay()] = day;
   }
 
-  const months: Array<{ label: string; weekIndex: number }> = [];
+  const months: Array<{ monthIndex: number; weekIndex: number }> = [];
   let lastMonth = -1;
   weeks.forEach((week, weekIndex) => {
     const firstDay = week.find((d): d is ContributionDay => d !== null);
@@ -67,10 +49,10 @@ function buildWeeks(days: ContributionDay[]): {
         const prev = months[months.length - 1];
         if (prev && weekIndex - prev.weekIndex < 3) {
           if (prev.weekIndex === 0) {
-            months[months.length - 1] = { label: MONTH_NAMES[month], weekIndex };
+            months[months.length - 1] = { monthIndex: month, weekIndex };
           }
         } else {
-          months.push({ label: MONTH_NAMES[month], weekIndex });
+          months.push({ monthIndex: month, weekIndex });
         }
       }
       lastMonth = month;
@@ -80,79 +62,122 @@ function buildWeeks(days: ContributionDay[]): {
   return { weeks, months };
 }
 
-function buildFallbackDays(): ContributionDay[] {
-  const days: ContributionDay[] = [];
-  const today = new Date();
-  for (let offset = 364; offset >= 0; offset--) {
-    const d = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() - offset));
-    days.push({
-      date: d.toISOString().slice(0, 10),
-      count: 0,
-      level: 0,
-    });
-  }
-  return days;
+function isCount(value: unknown): value is number {
+  return (
+    typeof value === "number" &&
+    Number.isFinite(value) &&
+    Number.isSafeInteger(value) &&
+    value >= 0
+  );
 }
 
-async function fetchFromContributionsApi(username: string): Promise<ContributionCalendar | null> {
+function isContributionDay(
+  day: Partial<ContributionDay>,
+): day is ContributionDay {
+  if (typeof day.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(day.date))
+    return false;
+  const date = new Date(`${day.date}T00:00:00Z`);
+  return (
+    Number.isFinite(date.valueOf()) &&
+    date.toISOString().startsWith(day.date) &&
+    isCount(day.count) &&
+    isCount(day.level) &&
+    day.level <= 4
+  );
+}
+
+function calendarFromDays(
+  username: string,
+  source: ContributionCalendar["source"],
+  days: ContributionDay[],
+): ContributionCalendar {
+  return {
+    username,
+    source,
+    fetchedAt: new Date().toISOString().slice(0, 10),
+    total: days.reduce((sum, { count }) => sum + count, 0),
+    activeDays: days.filter(({ count }) => count > 0).length,
+    ...buildWeeks(days),
+  };
+}
+
+async function fetchFromContributionsApi(
+  username: string,
+): Promise<ContributionCalendar | null> {
   try {
     const res = await fetch(
       `https://github-contributions-api.jogruber.de/v4/${encodeURIComponent(username)}?y=last`,
       { signal: AbortSignal.timeout(8000) },
     );
     if (!res.ok) return null;
-    const data = (await res.json()) as {
-      total?: { lastYear?: number };
-      contributions?: Array<{ date: string; count: number; level: number }>;
+    const { contributions } = (await res.json()) as {
+      contributions?: Partial<ContributionDay>[];
     };
-    if (!Array.isArray(data.contributions) || data.contributions.length === 0) {
+    if (
+      !Array.isArray(contributions) ||
+      !contributions.length ||
+      !contributions.every(isContributionDay)
+    ) {
       return null;
     }
-    const days: ContributionDay[] = data.contributions.map((d) => ({
-      date: d.date,
-      count: Number(d.count) || 0,
-      level: Math.min(4, Math.max(0, Number(d.level) || 0)) as 0 | 1 | 2 | 3 | 4,
-    }));
-    const { weeks, months } = buildWeeks(days);
-    const total =
-      typeof data.total?.lastYear === "number"
-        ? data.total.lastYear
-        : days.reduce((acc, d) => acc + d.count, 0);
-    return { username, total, weeks, months };
+    return calendarFromDays(username, "api", contributions);
   } catch {
     return null;
   }
 }
 
-async function fetchFromGitHubHtml(username: string): Promise<ContributionCalendar | null> {
+async function fetchFromGitHubHtml(
+  username: string,
+): Promise<ContributionCalendar | null> {
   try {
     const res = await fetch(
       `https://github.com/users/${encodeURIComponent(username)}/contributions`,
       {
-        headers: { "User-Agent": "zxcz-site-builder" },
+        headers: {
+          "User-Agent": "zxcz-site-builder",
+          "Accept-Language": "en-US,en;q=0.9",
+        },
         signal: AbortSignal.timeout(8000),
       },
     );
     if (!res.ok) return null;
     const html = await res.text();
-    const days: ContributionDay[] = [];
-    const regex = /data-date="(\d{4}-\d{2}-\d{2})"[^>]*data-level="([0-4])"/g;
-    let match: RegExpExecArray | null;
-    while ((match = regex.exec(html)) !== null) {
-      const level = Number(match[2]) as 0 | 1 | 2 | 3 | 4;
-      days.push({
-        date: match[1],
-        count: level,
-        level,
-      });
+    const counts = new Map<string, number>();
+
+    for (const [, attributes, contents] of html.matchAll(
+      /<tool-tip\b([^>]*)>([\s\S]*?)<\/tool-tip>/gi,
+    )) {
+      const id = attributes.match(/\sfor="([^"]+)"/i)?.[1];
+      const text = contents.replace(/<[^>]+>/g, "").trim();
+      const countText = text.match(
+        /^(No|\d{1,3}(?:,\d{3})+|\d+)\s+contributions?\b/i,
+      )?.[1];
+      if (!id || !countText) continue;
+      const count = /^no$/i.test(countText)
+        ? 0
+        : Number(countText.replace(/,/g, ""));
+      if (isCount(count)) counts.set(id, count);
     }
-    if (days.length === 0) return null;
-    const totalMatch = html.match(/([\d,]+)\s+contributions?\s+in\s+the\s+last\s+year/i);
-    const total = totalMatch
-      ? Number(totalMatch[1].replace(/,/g, ""))
-      : days.filter((d) => d.level > 0).length;
-    const { weeks, months } = buildWeeks(days);
-    return { username, total, weeks, months };
+
+    const days: ContributionDay[] = [];
+    for (const [cell] of html.matchAll(
+      /<td\b[^>]*\sdata-date="[^"]+"[^>]*>/gi,
+    )) {
+      const date = cell.match(/\sdata-date="([^"]+)"/i)?.[1];
+      const id = cell.match(/\sid="([^"]+)"/i)?.[1];
+      const levelText = cell.match(/\sdata-level="([0-4])"/i)?.[1];
+      const day = {
+        date,
+        count: id ? counts.get(id) : undefined,
+        level:
+          levelText === undefined
+            ? undefined
+            : (Number(levelText) as ContributionDay["level"]),
+      };
+      if (!isContributionDay(day)) return null;
+      days.push(day);
+    }
+    return days.length ? calendarFromDays(username, "html", days) : null;
   } catch {
     return null;
   }
@@ -168,7 +193,9 @@ export interface GitHubRepoMeta {
 
 const repoCache = new Map<string, Promise<GitHubRepoMeta | null>>();
 
-export function parseGitHubRepoUrl(url?: string): { owner: string; repo: string } | null {
+export function parseGitHubRepoUrl(
+  url?: string,
+): { owner: string; repo: string } | null {
   if (!url) return null;
   const match = url.match(/^https?:\/\/github\.com\/([^/\s]+)\/([^/\s#?]+)/i);
   if (!match) return null;
@@ -178,7 +205,9 @@ export function parseGitHubRepoUrl(url?: string): { owner: string; repo: string 
   };
 }
 
-export function getGitHubRepoMeta(repoURL?: string): Promise<GitHubRepoMeta | null> {
+export function getGitHubRepoMeta(
+  repoURL?: string,
+): Promise<GitHubRepoMeta | null> {
   const parsed = parseGitHubRepoUrl(repoURL);
   if (!parsed) return Promise.resolve(null);
 
@@ -222,7 +251,11 @@ export function getGitHubRepoMeta(repoURL?: string): Promise<GitHubRepoMeta | nu
             draft?: boolean;
             prerelease?: boolean;
           };
-          if (!relJson.draft && !relJson.prerelease && typeof relJson.tag_name === "string") {
+          if (
+            !relJson.draft &&
+            !relJson.prerelease &&
+            typeof relJson.tag_name === "string"
+          ) {
             latestRelease = relJson.tag_name;
           }
         }
@@ -233,7 +266,9 @@ export function getGitHubRepoMeta(repoURL?: string): Promise<GitHubRepoMeta | nu
       return {
         owner: parsed.owner,
         repo: parsed.repo,
-        stars: Number(repoJson.stargazers_count) || 0,
+        stars: isCount(repoJson.stargazers_count)
+          ? repoJson.stargazers_count
+          : 0,
         language: repoJson.language ?? null,
         latestRelease,
       };
@@ -246,7 +281,9 @@ export function getGitHubRepoMeta(repoURL?: string): Promise<GitHubRepoMeta | nu
   return task;
 }
 
-export function getGitHubContributions(username = "pudding240611"): Promise<ContributionCalendar> {
+export function getGitHubContributions(
+  username = "pudding240611",
+): Promise<ContributionCalendar> {
   const existing = cache.get(username);
   if (existing) return existing;
 
@@ -257,9 +294,7 @@ export function getGitHubContributions(username = "pudding240611"): Promise<Cont
     const fromHtml = await fetchFromGitHubHtml(username);
     if (fromHtml) return fromHtml;
 
-    const fallback = buildFallbackDays();
-    const { weeks, months } = buildWeeks(fallback);
-    return { username, total: 0, weeks, months };
+    return calendarFromDays(username, "unavailable", []);
   })();
 
   cache.set(username, task);

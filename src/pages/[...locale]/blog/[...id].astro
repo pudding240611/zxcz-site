@@ -1,7 +1,9 @@
 ---
-import { render, type CollectionEntry } from "astro:content";
+import { render } from "astro:content";
 import Layout from "@layouts/Layout.astro";
 import Container from "@components/Container.astro";
+import CopyPageLink from "@components/CopyPageLink.astro";
+import { canonicalURL, sitePerson } from "@lib/metadata";
 import FormattedDate from "@components/FormattedDate.astro";
 import { readingTime } from "@lib/utils";
 import BackToPrevious from "@components/BackToPrevious.astro";
@@ -9,10 +11,13 @@ import PostNavigation from "@components/PostNavigation.astro";
 import TableOfContents from "@components/TableOfContents.astro";
 import {
   getLocalizedCollection,
+  HTML_LANG,
   LOCALES,
   localizedPath,
+  routeAlternates,
   t,
   type Locale,
+  type LocalizedEntry,
 } from "@i18n/index";
 
 export async function getStaticPaths() {
@@ -21,14 +26,15 @@ export async function getStaticPaths() {
     const posts = (await getLocalizedCollection("blog", locale)).sort(
       (a, b) => b.data.date.valueOf() - a.data.date.valueOf(),
     );
-    for (let i = 0; i < posts.length; i++) {
+    for (const [i, post] of posts.entries()) {
+      if (post.isFallback) continue;
       paths.push({
         params: {
           locale: locale === "en" ? undefined : locale,
-          id: posts[i].slug,
+          id: post.slug,
         },
         props: {
-          post: posts[i],
+          post,
           prevPost: posts[i - 1],
           nextPost: posts[i + 1],
           locale,
@@ -40,18 +46,46 @@ export async function getStaticPaths() {
 }
 
 type Props = {
-  post: CollectionEntry<"blog"> & { slug: string };
-  prevPost?: CollectionEntry<"blog"> & { slug: string };
-  nextPost?: CollectionEntry<"blog"> & { slug: string };
+  post: LocalizedEntry<"blog">;
+  prevPost?: LocalizedEntry<"blog">;
+  nextPost?: LocalizedEntry<"blog">;
   locale: Locale;
 };
 
 const { post, prevPost, nextPost, locale } = Astro.props;
 const copy = t(locale);
 const { Content, headings } = await render(post);
+const { title, description, date, updatedDate, tags } = post.data;
+const alternates = routeAlternates(`/blog/${post.slug}`, post.availableLocales);
+const url = canonicalURL(alternates[locale]!, Astro.site);
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  url,
+  mainEntityOfPage: url,
+  headline: title,
+  description,
+  image: canonicalURL("/og.webp", Astro.site),
+  inLanguage: HTML_LANG[locale],
+  datePublished: date.toISOString(),
+  dateModified: updatedDate?.toISOString(),
+  keywords: tags,
+  author: sitePerson(Astro.site, locale),
+};
 ---
 
-<Layout title={post.data.title} description={post.data.description} locale={locale}>
+<Layout
+  title={title}
+  description={description}
+  locale={locale}
+  alternates={alternates}
+  ogType="article"
+  publishedTime={date}
+  modifiedTime={updatedDate}
+  tags={tags}
+  jsonLd={jsonLd}
+>
+  <div class="reading-progress" aria-hidden="true" data-pagefind-ignore></div>
   <Container narrow>
     <div class="animate">
       <BackToPrevious href={localizedPath(locale, "/blog")}>
@@ -59,47 +93,49 @@ const { Content, headings } = await render(post);
       </BackToPrevious>
     </div>
 
-    <div class="animate my-8 space-y-3">
-      <div class="flex items-center gap-2 font-mono text-xs text-zinc-500 dark:text-zinc-400">
-        <FormattedDate date={post.data.date} locale={locale} />
+    <div data-pagefind-body>
+      <div class="animate my-8 space-y-3">
+        <div class="flex flex-wrap items-center gap-2 font-mono text-xs text-zinc-500 dark:text-zinc-400">
+          <FormattedDate date={post.data.date} locale={locale} />
+          {
+            post.body && (
+              <>
+                <span>&bull;</span>
+                <span>{readingTime(post.body, locale)}</span>
+              </>
+            )
+          }
+          <CopyPageLink locale={locale} />
+        </div>
+
+        <h1 class="text-3xl font-semibold tracking-tight text-zinc-950 sm:text-4xl dark:text-white">
+          {post.data.title}
+        </h1>
+
         {
-          post.body && (
-            <>
-              <span>&bull;</span>
-              <span>{readingTime(post.body)}</span>
-            </>
+          post.data.tags && post.data.tags.length > 0 && (
+            <div class="flex flex-wrap gap-2 pt-1">
+              {post.data.tags.map((tag) => (
+                <a
+                  href={localizedPath(locale, `/tags/${tag}`)}
+                  class="rounded-md border border-zinc-200 bg-zinc-100/80 px-2.5 py-1 font-mono text-xs text-zinc-700 transition-colors hover:border-sky-500/40 hover:text-sky-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-sky-400/40 dark:hover:text-sky-400"
+                >
+                  #{tag}
+                </a>
+              ))}
+            </div>
           )
         }
       </div>
 
-      <h1 class="text-3xl font-semibold tracking-tight text-zinc-950 sm:text-4xl dark:text-white">
-        {post.data.title}
-      </h1>
+      {headings.length > 0 && <div data-pagefind-ignore><TableOfContents headings={headings} locale={locale} /></div>}
 
-      {
-        post.data.tags && post.data.tags.length > 0 && (
-          <div class="flex flex-wrap gap-2 pt-1">
-            {post.data.tags.map((tag) => (
-              <a
-                href={localizedPath(locale, `/tags/${tag}`)}
-                class="rounded-md border border-zinc-200 bg-zinc-100/80 px-2.5 py-1 font-mono text-xs text-zinc-700 transition-colors hover:border-sky-500/40 hover:text-sky-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-sky-400/40 dark:hover:text-sky-400"
-              >
-                #{tag}
-              </a>
-            ))}
-          </div>
-        )
-      }
+      <article class="animate">
+        <Content />
+      </article>
     </div>
-
-    {headings.length > 0 && <TableOfContents headings={headings} locale={locale} />}
-
-    <article class="animate" data-pagefind-body>
-      <h1 class="sr-only">{post.data.title}</h1>
-      <Content />
-      <div class="mt-20">
-        <PostNavigation prevPost={prevPost} nextPost={nextPost} locale={locale} />
-      </div>
-    </article>
+    <div class="mt-20" data-pagefind-ignore>
+      <PostNavigation prevPost={prevPost} nextPost={nextPost} />
+    </div>
   </Container>
 </Layout>

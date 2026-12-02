@@ -4,17 +4,32 @@ on:
   push:
     branches:
       - main
+  pull_request:
   schedule:
     # Refresh GitHub contribution heatmap daily at 02:00 UTC (10:00 UTC+8)
     - cron: "0 2 * * *"
   workflow_dispatch:
 
 concurrency:
-  group: deploy-zxcz-de
+  group: ${{ github.event_name == 'pull_request' && format('verify-zxcz-de-{0}', github.event.pull_request.number) || 'deploy-zxcz-de' }}
   cancel-in-progress: true
 
 jobs:
+  verify:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "npm"
+      - run: npm ci
+      - run: npm run build
+      - run: npm run verify
+
   build-and-deploy:
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -33,6 +48,9 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: npm run build
+
+      - name: Verify static site
+        run: npm run verify
 
       - name: Deploy static bundle
         env:

@@ -2,13 +2,16 @@
 import Container from "@components/Container.astro";
 import { SITE } from "@consts";
 import BackToTop from "@components/BackToTop.astro";
-import type { Locale } from "@i18n/index";
+import { localizedPath, t, type Locale } from "@i18n/index";
 
 interface Props {
   locale: Locale;
 }
 
 const { locale } = Astro.props;
+const labels = locale === "zh"
+  ? { light: "浅色主题", dark: "深色主题", system: "跟随系统主题" }
+  : { light: "Light theme", dark: "Dark theme", system: "System theme" };
 ---
 
 <footer class="animate" data-pagefind-ignore>
@@ -26,9 +29,15 @@ const { locale } = Astro.props;
         </span>
       </div>
       <div class="flex flex-wrap items-center gap-1.5">
+        <a href={localizedPath(locale, "/rss.xml")} data-astro-reload class="mr-2 rounded font-mono text-xs text-zinc-600 hover:text-sky-700 dark:text-zinc-400 dark:hover:text-sky-300">
+          {t(locale).rss}
+        </a>
         <button
           id="light-theme-button"
-          aria-label="Light theme"
+          type="button"
+          data-theme="light"
+          aria-label={labels.light}
+          aria-pressed="false"
           class="group flex size-8 items-center justify-center rounded-md border border-zinc-200 text-zinc-500 transition-colors hover:bg-zinc-200/60 hover:text-zinc-900 dark:border-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-white"
         >
           <svg
@@ -55,7 +64,10 @@ const { locale } = Astro.props;
         </button>
         <button
           id="dark-theme-button"
-          aria-label="Dark theme"
+          type="button"
+          data-theme="dark"
+          aria-label={labels.dark}
+          aria-pressed="false"
           class="group flex size-8 items-center justify-center rounded-md border border-zinc-200 text-zinc-500 transition-colors hover:bg-zinc-200/60 hover:text-zinc-900 dark:border-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-white"
         >
           <svg
@@ -74,7 +86,10 @@ const { locale } = Astro.props;
         </button>
         <button
           id="system-theme-button"
-          aria-label="System theme"
+          type="button"
+          data-theme="system"
+          aria-label={labels.system}
+          aria-pressed="true"
           class="group flex size-8 items-center justify-center rounded-md border border-zinc-200 text-zinc-500 transition-colors hover:bg-zinc-200/60 hover:text-zinc-900 dark:border-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-white"
         >
           <svg

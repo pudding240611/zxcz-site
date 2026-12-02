@@ -7,6 +7,8 @@ import { SITE } from "@consts";
 import {
   getLocalizedCollection,
   localeStaticPaths,
+  LOCALES,
+  routeAlternates,
   t,
   type Locale,
 } from "@i18n/index";
@@ -28,7 +30,7 @@ const collabText =
     : "If you find any of these projects useful or want to collaborate on a new open-source tool, feel free to open an issue on GitHub or reach out directly.";
 ---
 
-<Layout title={copy.projectsTitle} description={copy.projectsDescription} locale={locale}>
+<Layout title={copy.projectsTitle} description={copy.projectsDescription} locale={locale} alternates={routeAlternates("/projects", LOCALES)}>
   <Container>
     <div class="space-y-12" data-pagefind-ignore>
       <div class="animate space-y-2">
@@ -46,6 +48,7 @@ const collabText =
             <div class:list={[projects.length === 1 || (index === 0 && project.data.featured) ? "md:col-span-2" : ""]}>
               <ArrowCard
                 entry={project}
+                headingLevel="h2"
                 locale={locale}
                 featured={Boolean(project.data.featured)}
               />
@@ -55,7 +58,7 @@ const collabText =
       </div>
 
       <div class="animate">
-        <GitHubHeatmap locale={locale} />
+        <GitHubHeatmap locale={locale} compact />
       </div>
 
       <section class="animate rounded-2xl border border-zinc-200 bg-white/80 p-6 dark:border-zinc-800/90 dark:bg-zinc-900/55">

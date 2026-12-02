@@ -4,23 +4,38 @@ import Layout from "@layouts/Layout.astro";
 import Container from "@components/Container.astro";
 import GitHubHeatmap from "@components/GitHubHeatmap.astro";
 import { SITE, SOCIALS } from "@consts";
+import { canonicalURL, sitePerson } from "@lib/metadata";
 import {
   getEntryLocale,
+  HTML_LANG,
   localeStaticPaths,
   localizedPath,
+  routeAlternates,
   t,
-  type Locale,
 } from "@i18n/index";
 
-export const getStaticPaths = localeStaticPaths;
+export async function getStaticPaths() {
+  const entries = await getCollection("about");
+  return localeStaticPaths().flatMap(({ params, props: { locale } }) => {
+    const entry = entries.find((item) => getEntryLocale(item.id) === locale);
+    return entry ? [{ params, props: { locale, entry, availableLocales: entries.map(({ id }) => getEntryLocale(id)) } }] : [];
+  });
+}
 
-const { locale } = Astro.props as { locale: Locale };
+const { locale, entry, availableLocales } = Astro.props as Awaited<ReturnType<typeof getStaticPaths>>[number]["props"];
 const copy = t(locale);
 
-const entries = await getCollection("about");
-const entry =
-  entries.find((e) => getEntryLocale(e.id) === locale) ?? entries[0];
 const { Content } = await render(entry);
+const alternates = routeAlternates("/about", availableLocales);
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@type": "ProfilePage",
+  url: canonicalURL(alternates[locale]!, Astro.site),
+  name: entry.data.title,
+  description: entry.data.description,
+  inLanguage: HTML_LANG[locale],
+  mainEntity: { ...sitePerson(Astro.site, locale), jobTitle: entry.data.role },
+};
 
 const labels =
   locale === "zh"
@@ -29,18 +44,16 @@ const labels =
         links: "链接与订阅",
         projectsBtn: "查看开源项目",
         blogBtn: "阅读博客随笔",
-        rss: "RSS 订阅",
       }
     : {
         focus: "Focus Areas",
         links: "Links & Feeds",
         projectsBtn: "Explore Projects",
         blogBtn: "Read the Blog",
-        rss: "RSS Feed",
       };
 ---
 
-<Layout title={copy.aboutTitle} description={entry.data.description} locale={locale}>
+<Layout title={copy.aboutTitle} description={entry.data.description} locale={locale} alternates={alternates} ogType="profile" jsonLd={jsonLd}>
   <Container>
     <div class="space-y-8 sm:space-y-12" data-pagefind-body>
       {/* Profile Hero Card */}
@@ -150,10 +163,11 @@ const labels =
               </li>
               <li>
                 <a
-                  href="/rss.xml"
+                  href={localizedPath(locale, "/rss.xml")}
+                  data-astro-reload
                   class="flex items-center justify-between rounded-lg border border-zinc-200/80 bg-zinc-50/80 px-3 py-2 font-mono text-xs text-zinc-700 transition-colors hover:border-sky-500/40 hover:text-sky-600 dark:border-zinc-800 dark:bg-zinc-950/60 dark:text-zinc-300 dark:hover:border-sky-400/40 dark:hover:text-sky-400"
                 >
-                  <span>{labels.rss}</span>
+                  <span>{copy.rss}</span>
                   <span aria-hidden="true">&rarr;</span>
                 </a>
               </li>
@@ -163,7 +177,7 @@ const labels =
       </div>
 
       <div class="animate">
-        <GitHubHeatmap locale={locale} />
+        <GitHubHeatmap locale={locale} compact />
       </div>
     </div>
   </Container>

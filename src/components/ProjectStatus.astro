@@ -1,0 +1,33 @@
+---
+import type { CollectionEntry } from "astro:content";
+import type { Locale } from "@i18n/index";
+
+type Status = NonNullable<CollectionEntry<"projects">["data"]["status"]>;
+
+interface Props {
+  status: Status;
+  locale: Locale;
+}
+
+const { status, locale } = Astro.props;
+const badges = {
+  active: {
+    en: "Active", zh: "维护中",
+    color: "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:border-emerald-400/30 dark:text-emerald-300",
+  },
+  beta: {
+    en: "Beta", zh: "测试版",
+    color: "border-amber-500/30 bg-amber-500/10 text-amber-800 dark:border-amber-400/30 dark:text-amber-300",
+  },
+  archived: {
+    en: "Archived", zh: "已归档",
+    color: "border-zinc-300 bg-zinc-100 text-zinc-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300",
+  },
+};
+const badge = badges[status];
+---
+
+<span class:list={["inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-medium leading-tight", badge.color]}>
+  <span class="size-1.5 rounded-full bg-current" aria-hidden="true"></span>
+  {badge[locale]}
+</span>

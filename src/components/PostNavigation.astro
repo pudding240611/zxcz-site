@@ -1,18 +1,19 @@
 ---
-import { localizedPath, stripLocaleFromId, type Locale } from "@i18n/index";
+import { HTML_LANG, localizedPath, type LocalizedEntry } from "@i18n/index";
 
-const { prevPost, nextPost, locale = "en" } = Astro.props as {
-  prevPost?: { id: string; data: { title: string } };
-  nextPost?: { id: string; data: { title: string } };
-  locale?: Locale;
-};
+interface Props {
+  prevPost?: LocalizedEntry<"blog">;
+  nextPost?: LocalizedEntry<"blog">;
+}
+
+const { prevPost, nextPost } = Astro.props;
 ---
 
 <div class="grid grid-cols-2 gap-3">
   {
     prevPost?.id ? (
       <a
-        href={localizedPath(locale, `/blog/${stripLocaleFromId(prevPost.id)}`)}
+        href={localizedPath(prevPost.entryLocale, `/blog/${prevPost.slug}/`)}
         class="group relative flex flex-nowrap rounded-xl border border-zinc-200 px-4 py-3 pl-10 no-underline transition-colors duration-200 hover:border-zinc-300 hover:bg-zinc-100/70 dark:border-zinc-800 dark:hover:border-zinc-700 dark:hover:bg-zinc-900"
       >
         <svg
@@ -32,7 +33,7 @@ const { prevPost, nextPost, locale = "en" } = Astro.props as {
             class="translate-x-1 transition-transform duration-200 group-hover:translate-x-0"
           />
         </svg>
-        <div class="flex items-center text-sm font-medium">{prevPost.data.title}</div>
+        <div lang={HTML_LANG[prevPost.entryLocale]} class="flex items-center text-sm font-medium">{prevPost.data.title}</div>
       </a>
     ) : (
       <div class="invisible" />
@@ -42,7 +43,7 @@ const { prevPost, nextPost, locale = "en" } = Astro.props as {
   {
     nextPost?.id ? (
       <a
-        href={localizedPath(locale, `/blog/${stripLocaleFromId(nextPost.id)}`)}
+        href={localizedPath(nextPost.entryLocale, `/blog/${nextPost.slug}/`)}
         class="group relative flex grow flex-row-reverse flex-nowrap rounded-xl border border-zinc-200 px-4 py-3 pr-10 no-underline transition-colors duration-200 hover:border-zinc-300 hover:bg-zinc-100/70 dark:border-zinc-800 dark:hover:border-zinc-700 dark:hover:bg-zinc-900"
       >
         <svg
@@ -62,7 +63,7 @@ const { prevPost, nextPost, locale = "en" } = Astro.props as {
             class="-translate-x-1 transition-transform duration-200 group-hover:translate-x-0"
           />
         </svg>
-        <div class="flex items-center text-sm font-medium">{nextPost.data.title}</div>
+        <div lang={HTML_LANG[nextPost.entryLocale]} class="flex items-center text-sm font-medium">{nextPost.data.title}</div>
       </a>
     ) : (
       <div class="invisible" />

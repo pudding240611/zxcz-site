@@ -4,10 +4,14 @@ import Container from "@components/Container.astro";
 import ArrowCard from "@components/ArrowCard.astro";
 import GitHubHeatmap from "@components/GitHubHeatmap.astro";
 import { SITE, SOCIALS } from "@consts";
+import { canonicalURL, sitePerson } from "@lib/metadata";
 import {
   getLocalizedCollection,
+  HTML_LANG,
+  LOCALES,
   localeStaticPaths,
   localizedPath,
+  routeAlternates,
   t,
   type Locale,
 } from "@i18n/index";
@@ -17,7 +21,8 @@ export const getStaticPaths = localeStaticPaths;
 const { locale } = Astro.props as { locale: Locale };
 const copy = t(locale);
 
-const projects = (await getLocalizedCollection("projects", locale))
+const allProjects = await getLocalizedCollection("projects", locale);
+const projects = [...allProjects]
   .sort((a, b) => {
     const feat = Number(Boolean(b.data.featured)) - Number(Boolean(a.data.featured));
     if (feat !== 0) return feat;
@@ -34,10 +39,28 @@ const heroHeadline =
     ? "构建自托管的编程工具与多 Agent 工作流。"
     : "Self-hosted developer tools & coding agent workshops.";
 const heroCta = locale === "zh" ? "浏览开源项目" : "Explore Projects";
-const flagshipHref = localizedPath(locale, "/projects/zxcz-code");
+const flagship = allProjects.find(({ slug }) => slug === "zxcz-code");
+const flagshipHref = flagship && localizedPath(flagship.entryLocale, `/projects/${flagship.slug}/`);
+const alternates = routeAlternates("/", LOCALES);
+const person = sitePerson(Astro.site, locale);
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": canonicalURL(localizedPath(locale, "/#website"), Astro.site),
+      name: SITE.TITLE,
+      url: canonicalURL(alternates[locale]!, Astro.site),
+      description: copy.siteDescription,
+      inLanguage: HTML_LANG[locale],
+      publisher: { "@id": person["@id"] },
+    },
+    person,
+  ],
+};
 ---
 
-<Layout title={copy.homeTitle} description={copy.siteDescription} locale={locale}>
+<Layout title={copy.homeTitle} description={copy.siteDescription} locale={locale} alternates={alternates} jsonLd={jsonLd}>
   <Container>
     <div class="space-y-16 sm:space-y-20" data-pagefind-ignore>
       {/* Hero Section */}
@@ -78,7 +101,7 @@ const flagshipHref = localizedPath(locale, "/projects/zxcz-code");
 
           <div class="flex flex-wrap gap-2 pt-1 font-mono text-xs text-zinc-500 dark:text-zinc-500">
             {
-              ["AI Agents", "TypeScript", "Electron", "React Native", "Self-Hosted"].map(
+              [locale === "zh" ? "AI 智能体" : "AI Agents", "TypeScript", "Electron", "React Native", locale === "zh" ? "自托管" : "Self-Hosted"].map(
                 (chip) => (
                   <span class="rounded-md border border-zinc-200/80 bg-zinc-100/70 px-2 py-0.5 dark:border-zinc-800/90 dark:bg-zinc-900/60">
                     {chip}
@@ -90,7 +113,7 @@ const flagshipHref = localizedPath(locale, "/projects/zxcz-code");
         </div>
 
         {/* Flagship Workspace Preview Card */}
-        <a
+        {flagshipHref && <a
           href={flagshipHref}
           class="group relative block overflow-hidden rounded-2xl border border-zinc-200 bg-white/90 shadow-xl shadow-zinc-950/5 transition-all duration-300 hover:border-sky-500/45 lg:col-span-5 dark:border-zinc-800 dark:bg-zinc-900/75 dark:shadow-black/50 dark:hover:border-sky-400/45"
         >
@@ -103,7 +126,7 @@ const flagshipHref = localizedPath(locale, "/projects/zxcz-code");
                 </span>
               </div>
               <span class="shrink-0 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
-                flagship
+                {locale === "zh" ? "主打项目" : "Flagship"}
               </span>
             </div>
 
@@ -111,9 +134,9 @@ const flagshipHref = localizedPath(locale, "/projects/zxcz-code");
               <div class="rounded-xl border border-sky-500/25 bg-sky-500/[0.06] p-3 dark:border-sky-400/25 dark:bg-sky-400/[0.06]">
                 <div class="flex items-center justify-between gap-2">
                   <span class="font-semibold text-zinc-900 dark:text-zinc-100">
-                    Codex &middot; WebCodex Runner
+                    Codex &middot; {locale === "zh" ? "WebCodex 运行器" : "WebCodex Runner"}
                   </span>
-                  <span class="text-[11px] text-sky-600 dark:text-sky-400">running</span>
+                  <span class="text-[11px] text-sky-600 dark:text-sky-400">{locale === "zh" ? "运行中" : "Running"}</span>
                 </div>
                 <p class="mt-1 text-zinc-600 dark:text-zinc-400">
                   vp run check:changed &amp;&amp; git diff --stat
@@ -123,12 +146,12 @@ const flagshipHref = localizedPath(locale, "/projects/zxcz-code");
               <div class="rounded-xl border border-zinc-200/80 bg-white/80 p-3 dark:border-zinc-800 dark:bg-zinc-950/70">
                 <div class="flex items-center justify-between gap-2">
                   <span class="font-semibold text-zinc-900 dark:text-zinc-100">
-                    Claude Code &middot; Review
+                    Claude Code &middot; {locale === "zh" ? "审查" : "Review"}
                   </span>
-                  <span class="text-[11px] text-emerald-600 dark:text-emerald-400">approved</span>
+                  <span class="text-[11px] text-emerald-600 dark:text-emerald-400">{locale === "zh" ? "已通过" : "Approved"}</span>
                 </div>
                 <p class="mt-1 text-zinc-600 dark:text-zinc-400">
-                  quota-aware routing &rarr; plan &middot; build &middot; verify
+                  {locale === "zh" ? "按配额路由 → 规划 · 构建 · 验证" : "Quota-aware routing → plan · build · verify"}
                 </p>
               </div>
 
@@ -142,7 +165,7 @@ const flagshipHref = localizedPath(locale, "/projects/zxcz-code");
               </div>
             </div>
           </div>
-        </a>
+        </a>}
       </section>
 
       {/* Open-Source Projects Bento Grid */}

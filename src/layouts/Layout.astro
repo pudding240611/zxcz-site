@@ -4,40 +4,34 @@ import Header from "@components/Header.astro";
 import Footer from "@components/Footer.astro";
 import Pagefind from "@components/PageFind.astro";
 import { SITE } from "@consts";
-import { HTML_LANG, type Locale } from "@i18n/index";
+import { HTML_LANG, t, type Locale } from "@i18n/index";
+import type { PageMetadata } from "@lib/metadata";
 
-type Props = {
+interface Props extends PageMetadata {
   title: string;
   description: string;
   locale?: Locale;
-};
+}
 
-const { title, description, locale = "en" } = Astro.props;
+const { title, description, locale = "en", ...metadata } = Astro.props;
 ---
 
 <!doctype html>
 <html lang={HTML_LANG[locale]}>
   <head>
-    <Head
-      title={`${title} | ${SITE.TITLE}`}
-      description={description}
-      locale={locale}
-    />
+    <Head title={`${title} | ${SITE.TITLE}`} description={description} locale={locale} {...metadata} />
   </head>
   <body>
-    <noscript>
-      <style>
-        .animate {
-          opacity: 1;
-          translate: var(--tw-translate-x) calc(var(--spacing) * 0);
-        }
-      </style>
-    </noscript>
-    <Header locale={locale} />
-    <main>
+    <a class="skip-link" href="#main-content" data-pagefind-ignore>{t(locale).skipToContent}</a>
+    <Header locale={locale} alternates={metadata.alternates} markCurrentLocale={!metadata.noindex} />
+    <main id="main-content" tabindex="-1">
       <slot />
     </main>
     <Footer locale={locale} />
+    <p id="copy-status" class="sr-only" role="status" data-pagefind-ignore></p>
     <Pagefind locale={locale} />
+    <script>
+      import "@lib/site-controls";
+    </script>
   </body>
 </html>

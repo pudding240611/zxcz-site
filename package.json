@@ -10,7 +10,8 @@
     "start": "astro dev",
     "build": "astro check && astro build",
     "preview": "astro preview",
-    "astro": "astro"
+    "astro": "astro",
+    "verify": "node scripts/verify-dist.mjs"
   },
   "dependencies": {
     "@astrojs/check": "^0.9.8",

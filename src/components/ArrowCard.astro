@@ -1,17 +1,18 @@
 ---
-import type { CollectionEntry } from "astro:content";
-import { localizedPath, stripLocaleFromId, type Locale } from "@i18n/index";
+import { HTML_LANG, LOCALE_LABELS, localizedPath, type LocalizedEntry, type Locale } from "@i18n/index";
+import ProjectStatus from "@components/ProjectStatus.astro";
 import { getGitHubRepoMeta } from "@lib/github";
 
 type Props = {
-  entry: CollectionEntry<"blog"> | CollectionEntry<"projects">;
+  entry: LocalizedEntry<"blog"> | LocalizedEntry<"projects">;
   locale: Locale;
   featured?: boolean;
+  headingLevel?: "h2" | "h3";
 };
 
-const { entry, locale, featured = false } = Astro.props;
-const slug = stripLocaleFromId(entry.id);
-const href = localizedPath(locale, `/${entry.collection}/${slug}`);
+const { entry, locale, featured = false, headingLevel: Heading = "h3" } = Astro.props;
+const href = localizedPath(entry.entryLocale, `/${entry.collection}/${entry.slug}/`);
+const lang = entry.isFallback ? HTML_LANG[entry.entryLocale] : undefined;
 const status = entry.collection === "projects" ? entry.data.status : undefined;
 const tags = entry.data.tags ?? [];
 const repoMeta =
@@ -22,6 +23,7 @@ const repoMeta =
 
 <a
   href={href}
+  hreflang={lang}
   class:list={[
     "not-prose group relative flex h-full flex-col justify-between gap-4 rounded-2xl border p-5 transition-all duration-200",
     featured
@@ -32,17 +34,15 @@ const repoMeta =
   <div class="space-y-2.5">
     <div class="flex items-start justify-between gap-3">
       <div class="flex flex-wrap items-center gap-2">
-        <h3 class="text-base font-semibold tracking-tight text-zinc-950 transition-colors group-hover:text-sky-600 dark:text-zinc-100 dark:group-hover:text-sky-400">
+        <Heading lang={lang} class="text-base font-semibold tracking-tight text-zinc-950 transition-colors group-hover:text-sky-600 dark:text-zinc-100 dark:group-hover:text-sky-400">
           {entry.data.title}
-        </h3>
-        {
-          status && (
-            <span class="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-mono text-[11px] leading-none text-emerald-700 dark:border-emerald-400/30 dark:bg-emerald-400/10 dark:text-emerald-300">
-              <span class="size-1.5 rounded-full bg-current"></span>
-              {status}
-            </span>
-          )
-        }
+        </Heading>
+        {status && <ProjectStatus status={status} locale={locale} />}
+        {lang && (
+          <span lang={lang} class="rounded-full border border-zinc-200 px-2 py-0.5 font-mono text-[11px] text-zinc-600 dark:border-zinc-700 dark:text-zinc-300">
+            {LOCALE_LABELS[entry.entryLocale]}
+          </span>
+        )}
         {
           repoMeta?.latestRelease && (
             <span class="rounded-full border border-sky-500/25 bg-sky-500/10 px-2 py-0.5 font-mono text-[11px] leading-none text-sky-700 dark:border-sky-400/25 dark:bg-sky-400/10 dark:text-sky-300">
@@ -68,14 +68,14 @@ const repoMeta =
       </svg>
     </div>
 
-    <p class="text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
+    <p lang={lang} class="text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
       {entry.data.description}
     </p>
   </div>
 
   {
     tags.length > 0 && (
-      <div class="flex flex-wrap gap-1.5 pt-1">
+      <div lang={lang} class="flex flex-wrap gap-1.5 pt-1">
         {tags.slice(0, 5).map((tag) => (
           <span class="rounded-md border border-zinc-200/90 bg-zinc-100/80 px-2 py-0.5 font-mono text-[11px] text-zinc-600 dark:border-zinc-800 dark:bg-zinc-950/70 dark:text-zinc-400">
             {tag}

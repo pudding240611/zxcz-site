@@ -1,122 +1,96 @@
 ---
 import { getGitHubContributions } from "@lib/github";
-import type { Locale } from "@i18n/index";
+import { HTML_LANG, type Locale } from "@i18n/index";
 
 interface Props {
   username?: string;
   locale: Locale;
+  compact?: boolean;
 }
 
-const { username = "pudding240611", locale } = Astro.props;
+const { username = "pudding240611", locale, compact = false } = Astro.props;
 const calendar = await getGitHubContributions(username);
+const available = calendar.source !== "unavailable";
+const lang = HTML_LANG[locale];
+const zh = locale === "zh";
+const number = new Intl.NumberFormat(lang);
+const monthFormat = new Intl.DateTimeFormat(lang, { month: "short", timeZone: "UTC" });
+const dayFormat = new Intl.DateTimeFormat(lang, { dateStyle: "medium", timeZone: "UTC" });
+const date = (iso: string) => dayFormat.format(new Date(`${iso}T00:00:00Z`));
 
-const CELL = 12;
-const GAP = 3;
-const STEP = CELL + GAP;
-const LEFT_PAD = 34;
-const TOP_PAD = 22;
-const WIDTH = LEFT_PAD + calendar.weeks.length * STEP + 4;
-const HEIGHT = TOP_PAD + 7 * STEP + 4;
+const labels = zh
+  ? {
+      heading: "GitHub 贡献动态", chart: "过去一年的贡献热力图", profile: "查看 GitHub 主页",
+      unavailable: "暂时无法获取 GitHub 贡献数据。", weekdays: ["一", "三", "五"], less: "少", more: "多",
+    }
+  : {
+      heading: "GitHub Activity", chart: "Contribution chart for the past year", profile: "View GitHub profile",
+      unavailable: "GitHub contribution data is temporarily unavailable.", weekdays: ["Mon", "Wed", "Fri"], less: "Less", more: "More",
+    };
+const total = number.format(calendar.total);
+const activeDays = number.format(calendar.activeDays);
+const contributions = (count: number) => zh ? `${number.format(count)} 次贡献` : `${number.format(count)} ${count === 1 ? "contribution" : "contributions"}`;
 
-const heading = locale === "zh" ? "GitHub 活跃热力图" : "GitHub Activity";
-const summary =
-  locale === "zh"
-    ? `过去一年共 ${calendar.total} 次公开贡献`
-    : `${calendar.total} public contributions in the last year`;
-const lessLabel = locale === "zh" ? "少" : "Less";
-const moreLabel = locale === "zh" ? "多" : "More";
-const profileLabel = locale === "zh" ? "查看 GitHub 主页" : "View GitHub profile";
+const cell = 12;
+const step = 15;
+const left = 34;
+const top = 22;
+const width = left + calendar.weeks.length * step + 4;
+const height = top + 7 * step + 4;
 ---
 
 <section class="rounded-2xl border border-zinc-200 bg-white/80 p-5 sm:p-6 dark:border-zinc-800/90 dark:bg-zinc-900/55">
-  <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
-    <div class="flex items-center gap-2.5">
-      <span class="inline-flex size-2 rounded-full bg-sky-400 shadow-[0_0_8px_rgba(56,189,248,0.8)]"></span>
-      <h3 class="text-sm font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
-        {heading}
-      </h3>
-      <span class="font-mono text-xs text-zinc-500 dark:text-zinc-400">
-        @{calendar.username}
-      </span>
-    </div>
+  <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+    <h2 class="flex items-center gap-2.5 text-sm font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
+      <span class="size-2 rounded-full bg-sky-400" aria-hidden="true"></span>
+      {labels.heading}
+    </h2>
     <a
       href={`https://github.com/${calendar.username}`}
       target="_blank"
       rel="noopener noreferrer"
-      class="font-mono text-xs text-zinc-500 transition-colors hover:text-sky-500 dark:text-zinc-400 dark:hover:text-sky-400"
+      class="rounded font-mono text-xs text-zinc-600 transition-colors hover:text-sky-700 dark:text-zinc-400 dark:hover:text-sky-300"
     >
-      {profileLabel} ↗
+      {labels.profile} <span aria-hidden="true">↗</span>
     </a>
   </div>
 
-  <div class="overflow-x-auto pb-1">
-    <svg
-      viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
-      width={WIDTH}
-      height={HEIGHT}
-      class="block h-auto min-w-[700px] w-full select-none"
-      role="img"
-      aria-label={`${heading}: ${summary}`}
-    >
-      {/* Month labels */}
-      {
-        calendar.months.map((m) => (
-          <text
-            x={LEFT_PAD + m.weekIndex * STEP}
-            y={12}
-            class="fill-zinc-500 dark:fill-zinc-400"
-            font-size="10"
-            font-family="var(--font-mono)"
-          >
-            {m.label}
-          </text>
-        ))
-      }
-
-      {/* Weekday labels */}
-      <text x="0" y={TOP_PAD + 1 * STEP + 9} class="fill-zinc-500 dark:fill-zinc-500" font-size="10" font-family="var(--font-mono)">Mon</text>
-      <text x="0" y={TOP_PAD + 3 * STEP + 9} class="fill-zinc-500 dark:fill-zinc-500" font-size="10" font-family="var(--font-mono)">Wed</text>
-      <text x="0" y={TOP_PAD + 5 * STEP + 9} class="fill-zinc-500 dark:fill-zinc-500" font-size="10" font-family="var(--font-mono)">Fri</text>
-
-      {/* Contribution cells */}
-      {
-        calendar.weeks.map((week, wi) =>
-          week.map((day, di) => {
-            if (!day) return null;
-            const x = LEFT_PAD + wi * STEP;
-            const y = TOP_PAD + di * STEP;
-            return (
-              <rect
-                x={x}
-                y={y}
-                width={CELL}
-                height={CELL}
-                rx="2.5"
-                ry="2.5"
-                data-level={day.level}
-                class={`gh-cell gh-level-${day.level}`}
-              >
-                <title>
-                  {day.date}: {day.count} {locale === "zh" ? "次贡献" : day.count === 1 ? "contribution" : "contributions"}
-                </title>
+  {available ? (
+    <>
+      {!compact && (
+        <div class="overflow-x-auto rounded pb-1" role="region" tabindex="0" aria-label={labels.chart}>
+          <svg viewBox={`0 0 ${width} ${height}`} width={width} height={height} class="block h-auto w-full min-w-[700px] select-none" role="img" aria-label={labels.chart}>
+            {calendar.months.map(({ monthIndex, weekIndex }) => (
+              <text x={left + weekIndex * step} y="12" class="fill-zinc-600 dark:fill-zinc-400" font-size="10" font-family="var(--font-mono)">
+                {monthFormat.format(new Date(Date.UTC(2000, monthIndex)))}
+              </text>
+            ))}
+            {labels.weekdays.map((day, index) => (
+              <text x="0" y={top + (index * 2 + 1) * step + 9} class="fill-zinc-600 dark:fill-zinc-400" font-size="10" font-family="var(--font-mono)">{day}</text>
+            ))}
+            {calendar.weeks.map((week, weekIndex) => week.map((day, dayIndex) => day && (
+              <rect x={left + weekIndex * step} y={top + dayIndex * step} width={cell} height={cell} rx="2.5" class={`gh-cell gh-level-${day.level}`}>
+                <title>{date(day.date)} · {contributions(day.count)}</title>
               </rect>
-            );
-          }),
-        )
-      }
-    </svg>
-  </div>
-
-  <div class="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-500 dark:text-zinc-400">
-    <span class="font-mono">{summary}</span>
-    <div class="flex items-center gap-1.5 font-mono text-[11px]">
-      <span>{lessLabel}</span>
-      <span class="inline-block size-3 rounded-[2.5px] gh-legend-0"></span>
-      <span class="inline-block size-3 rounded-[2.5px] gh-legend-1"></span>
-      <span class="inline-block size-3 rounded-[2.5px] gh-legend-2"></span>
-      <span class="inline-block size-3 rounded-[2.5px] gh-legend-3"></span>
-      <span class="inline-block size-3 rounded-[2.5px] gh-legend-4"></span>
-      <span>{moreLabel}</span>
-    </div>
-  </div>
+            )))}
+          </svg>
+        </div>
+      )}
+      <div class:list={["flex flex-wrap items-center justify-between gap-3 text-xs text-zinc-600 dark:text-zinc-400", !compact && "mt-3"]}>
+        <p class="font-mono">
+          {zh ? `过去一年共 ${total} 次贡献 · ${activeDays} 天活跃 · 截至` : `${total} ${calendar.total === 1 ? "contribution" : "contributions"} · ${activeDays} active ${calendar.activeDays === 1 ? "day" : "days"} in the past year · As of`}
+          {" "}<time datetime={calendar.fetchedAt}>{date(calendar.fetchedAt)}</time>
+        </p>
+        {!compact && (
+          <div class="flex items-center gap-1.5 font-mono text-[11px]" aria-hidden="true">
+            <span>{labels.less}</span>
+            {[0, 1, 2, 3, 4].map((level) => <span class={`gh-legend-${level} inline-block size-3 rounded-[2.5px]`}></span>)}
+            <span>{labels.more}</span>
+          </div>
+        )}
+      </div>
+    </>
+  ) : (
+    <p class="text-sm text-zinc-600 dark:text-zinc-400">{labels.unavailable}</p>
+  )}
 </section>

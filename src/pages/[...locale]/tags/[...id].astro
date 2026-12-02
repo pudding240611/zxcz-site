@@ -1,5 +1,4 @@
 ---
-import type { CollectionEntry } from "astro:content";
 import Layout from "@layouts/Layout.astro";
 import Container from "@components/Container.astro";
 import ArrowCard from "@components/ArrowCard.astro";
@@ -8,45 +7,45 @@ import {
   getLocalizedCollection,
   LOCALES,
   localizedPath,
+  routeAlternates,
   t,
   type Locale,
+  type LocalizedEntry,
 } from "@i18n/index";
 
 export async function getStaticPaths() {
-  const paths = [];
-  for (const locale of LOCALES) {
-    const posts = await getLocalizedCollection("blog", locale);
-    const tags = [...new Set(posts.flatMap((post) => post.data.tags || []))];
-    for (const tag of tags) {
-      paths.push({
-        params: {
-          locale: locale === "en" ? undefined : locale,
-          id: tag,
-        },
-        props: {
-          tag,
-          locale,
-          posts: posts
-            .filter((post) => post.data.tags?.includes(tag))
-            .sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf()),
-        },
-      });
+  const postsByLocale = await Promise.all(LOCALES.map(async (locale) => ({
+    locale,
+    posts: (await getLocalizedCollection("blog", locale)).sort(
+      (a, b) => b.data.date.valueOf() - a.data.date.valueOf(),
+    ),
+  })));
+  const tags = new Map<string, Partial<Record<Locale, LocalizedEntry<"blog">[]>>>();
+  for (const { locale, posts } of postsByLocale) {
+    for (const post of posts) {
+      for (const tag of new Set(post.data.tags)) {
+        const localizedPosts = tags.get(tag) ?? {};
+        (localizedPosts[locale] ??= []).push(post);
+        tags.set(tag, localizedPosts);
+      }
     }
   }
-  return paths;
+  return [...tags].flatMap(([tag, localizedPosts]) => {
+    const availableLocales = LOCALES.filter((locale) => localizedPosts[locale]);
+    return availableLocales.map((locale) => ({
+      params: { locale: locale === "en" ? undefined : locale, id: tag },
+      props: { tag, locale, posts: localizedPosts[locale]!, availableLocales },
+    }));
+  });
 }
 
-type Props = {
-  tag: string;
-  locale: Locale;
-  posts: Array<CollectionEntry<"blog"> & { slug: string }>;
-};
+type Props = Awaited<ReturnType<typeof getStaticPaths>>[number]["props"];
 
-const { tag, locale, posts } = Astro.props;
+const { tag, locale, posts, availableLocales } = Astro.props;
 const copy = t(locale);
 ---
 
-<Layout title={`#${tag}`} description={copy.taggedWith(tag)} locale={locale}>
+<Layout title={`#${tag}`} description={copy.taggedWith(tag)} locale={locale} alternates={routeAlternates(`/tags/${tag}`, availableLocales)}>
   <Container>
     <div class="space-y-8" data-pagefind-ignore>
       <BackToPrevious href={localizedPath(locale, "/tags")}>
@@ -56,7 +55,7 @@ const copy = t(locale);
         {copy.taggedWith(tag)}
       </h1>
       <div class="animate grid grid-cols-1 gap-4 md:grid-cols-2">
-        {posts.map((post) => <ArrowCard entry={post} locale={locale} />)}
+        {posts.map((post) => <ArrowCard entry={post} locale={locale} headingLevel="h2" />)}
       </div>
     </div>
   </Container>

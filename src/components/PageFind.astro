@@ -1,173 +1,44 @@
 ---
-import Search from "astro-pagefind/components/Search";
-import type { Locale } from "@i18n/index";
+import { HTML_LANG, t, type Locale } from "@i18n/index";
 
 interface Props {
-  locale?: Locale;
+  locale: Locale;
 }
 
-const { locale = "en" } = Astro.props;
-const closeHint =
-  locale === "zh"
-    ? { prefix: "按", suffix: "或点击空白处关闭" }
-    : { prefix: "Press", suffix: "or click outside to close" };
+const { locale } = Astro.props;
+const labels = locale === "zh"
+  ? { close: "关闭", loading: "正在加载搜索…", error: "搜索暂时不可用。", retry: "重试" }
+  : { close: "Close", loading: "Loading search…", error: "Search is temporarily unavailable.", retry: "Retry" };
 ---
 
-<aside data-pagefind-ignore>
-  <div
-    transition:persist
-    id="backdrop"
-    aria-hidden="true"
-    class="pointer-events-none invisible fixed inset-0 z-[70] flex items-start justify-center bg-zinc-950/55 p-4 pt-16 opacity-0 backdrop-blur-sm transition-all duration-150 sm:p-6 sm:pt-24"
-  >
-    <div
-      id="pagefind-container"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Search"
-      class="flex max-h-[78vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-[#111114]"
-    >
-      <div class="overflow-y-auto p-4 sm:p-5">
-        <Search
-          id="search"
-          className="pagefind-ui"
-          uiOptions={{
-            showImages: false,
-            excerptLength: 18,
-            resetStyles: false,
-          }}
-        />
-      </div>
-      <div class="flex items-center justify-between border-t border-zinc-200/80 bg-zinc-50/90 px-4 py-2.5 text-xs text-zinc-500 dark:border-zinc-800/80 dark:bg-zinc-950/70 dark:text-zinc-400">
-        <span class="font-mono text-[11px]">Pagefind</span>
-        <span id="pagefind-close-hint">
-          {closeHint.prefix}
-          <kbd class="mx-1 rounded border border-zinc-300 bg-white px-1.5 py-0.5 font-mono text-[11px] text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300">
-            Esc
-          </kbd>
-          {closeHint.suffix}
-        </span>
-      </div>
-    </div>
+<dialog
+  id="search-dialog"
+  transition:persist={`search-dialog-${locale}`}
+  data-pagefind-ignore
+  data-search-language={HTML_LANG[locale].toLowerCase()}
+  aria-labelledby="search-title"
+  class="fixed inset-x-0 top-16 bottom-auto mx-auto max-h-[78dvh] w-[calc(100%-2rem)] max-w-2xl overflow-y-auto rounded-2xl border border-zinc-200 bg-white text-zinc-900 shadow-2xl backdrop:bg-zinc-950/55 backdrop:backdrop-blur-sm sm:top-24 dark:border-zinc-800 dark:bg-[#111114] dark:text-zinc-100"
+>
+  <div class="flex items-center justify-between gap-4 border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
+    <p id="search-title" class="font-semibold">{t(locale).search}</p>
+    <button type="button" data-search-close autofocus class="action-link">{labels.close}</button>
   </div>
-</aside>
+  <div class="p-4 sm:p-5">
+    <p data-search-loading role="status" hidden>{labels.loading}</p>
+    <div data-search-error hidden>
+      <p role="alert">{labels.error}</p>
+      <button type="button" data-search-retry class="action-link mt-3">{labels.retry}</button>
+    </div>
+    <div id="search"></div>
+  </div>
+</dialog>
 
-<script is:inline>
-  (() => {
-    if (window.__zxczPagefindBound) return;
-    window.__zxczPagefindBound = true;
-
-    function getBackdrop() {
-      return document.getElementById("backdrop");
-    }
-
-    function getSearchInput() {
-      const searchDiv = document.getElementById("search");
-      return searchDiv ? searchDiv.querySelector("input") : null;
-    }
-
-    function openPagefind() {
-      const backdrop = getBackdrop();
-      if (!backdrop) return;
-      const hint = document.getElementById("pagefind-close-hint");
-      if (hint) {
-        const isZh = document.documentElement.lang.toLowerCase().startsWith("zh");
-        hint.innerHTML = isZh
-          ? '按 <kbd class="mx-1 rounded border border-zinc-300 bg-white px-1.5 py-0.5 font-mono text-[11px] text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300">Esc</kbd> 或点击空白处关闭'
-          : 'Press <kbd class="mx-1 rounded border border-zinc-300 bg-white px-1.5 py-0.5 font-mono text-[11px] text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300">Esc</kbd> or click outside to close';
-      }
-      backdrop.classList.remove("invisible", "opacity-0", "pointer-events-none");
-      backdrop.classList.add("visible", "opacity-100", "pointer-events-auto");
-      backdrop.setAttribute("aria-hidden", "false");
-      document.documentElement.style.overflow = "hidden";
-
-      const focusInput = (tries = 0) => {
-        const input = getSearchInput();
-        if (input) {
-          input.focus();
-          return;
-        }
-        if (tries < 10) setTimeout(() => focusInput(tries + 1), 30);
-      };
-      setTimeout(() => focusInput(0), 10);
-    }
-
-    function closePagefind() {
-      const backdrop = getBackdrop();
-      if (!backdrop) return;
-      backdrop.classList.remove("visible", "opacity-100", "pointer-events-auto");
-      backdrop.classList.add("invisible", "opacity-0", "pointer-events-none");
-      backdrop.setAttribute("aria-hidden", "true");
-      document.documentElement.style.overflow = "";
-    }
-
-    window.__zxczOpenSearch = openPagefind;
-    window.__zxczCloseSearch = closePagefind;
-
-    document.addEventListener("click", (event) => {
-      const target = event.target;
-      if (!(target instanceof Element)) return;
-
-      if (target.closest("#magnifying-glass")) {
-        event.preventDefault();
-        openPagefind();
-        return;
-      }
-
-      if (target.closest(".pagefind-ui__result-link")) {
-        closePagefind();
-        return;
-      }
-
-      const backdrop = getBackdrop();
-      if (
-        backdrop &&
-        !backdrop.classList.contains("invisible") &&
-        target.closest("#backdrop") &&
-        !target.closest("#pagefind-container")
-      ) {
-        closePagefind();
-      }
-    });
-
-    document.addEventListener("keydown", (event) => {
-      const active = document.activeElement;
-      const inEditable =
-        active &&
-        (active.tagName === "INPUT" ||
-          active.tagName === "TEXTAREA" ||
-          active.isContentEditable);
-
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
-        event.preventDefault();
-        const backdrop = getBackdrop();
-        if (backdrop && !backdrop.classList.contains("invisible")) {
-          closePagefind();
-        } else {
-          openPagefind();
-        }
-        return;
-      }
-
-      if (event.key === "/" && !inEditable) {
-        event.preventDefault();
-        openPagefind();
-        return;
-      }
-
-      if (event.key === "Escape") {
-        closePagefind();
-      }
-    });
-
-    document.addEventListener("astro:before-swap", () => {
-      closePagefind();
-    });
-  })();
+<script>
+  import "@lib/search";
 </script>
 
 <style is:global>
-  :root {
+  #search {
     --pagefind-ui-scale: 0.85;
     --pagefind-ui-border-width: 1px;
     --pagefind-ui-border-radius: 0.625rem;
@@ -179,7 +50,7 @@ const closeHint =
     --pagefind-ui-tag: #e4e4e7;
   }
 
-  .dark {
+  .dark #search {
     --pagefind-ui-primary: #38bdf8;
     --pagefind-ui-text: #f4f4f5;
     --pagefind-ui-background: #18181b;
@@ -189,10 +60,9 @@ const closeHint =
 
   #search .pagefind-ui__search-input {
     font-weight: 400;
-    outline: none;
   }
 
-  #search .pagefind-ui__search-input:focus {
+  #search .pagefind-ui__search-input:focus-visible {
     border-color: var(--pagefind-ui-primary);
   }
 
@@ -212,7 +82,7 @@ const closeHint =
 
   #search .pagefind-ui__message {
     padding: 0 0 0.75rem 0;
-    color: #71717a;
+    color: var(--pagefind-ui-text);
   }
 
   #search mark {

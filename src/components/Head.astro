@@ -2,31 +2,36 @@
 import "../styles/global.css";
 import { ClientRouter } from "astro:transitions";
 
-import "@fontsource/geist-sans/400.css";
-import "@fontsource/geist-sans/500.css";
-import "@fontsource/geist-sans/600.css";
-import "@fontsource/geist-sans/700.css";
-import "@fontsource/geist-mono/400.css";
-import "@fontsource/geist-mono/500.css";
-import "@fontsource/geist-mono/600.css";
+import "@fontsource/geist-sans/latin-400.css";
+import "@fontsource/geist-sans/latin-500.css";
+import "@fontsource/geist-sans/latin-600.css";
+import "@fontsource/geist-sans/latin-700.css";
+import "@fontsource/geist-mono/latin-400.css";
+import "@fontsource/geist-mono/latin-500.css";
+import "@fontsource/geist-mono/latin-600.css";
 
-import { switchLocalePath, type Locale } from "@i18n/index";
+import { HTML_LANG, LOCALES, localizedPath, t, type Locale } from "@i18n/index";
+import { canonicalURL, type PageMetadata } from "@lib/metadata";
 
-interface Props {
+interface Props extends PageMetadata {
   title: string;
   description: string;
-  image?: string;
-  locale?: Locale;
+  locale: Locale;
 }
 
-const canonicalURL = new URL(Astro.url.pathname, Astro.site);
-const enURL = new URL(switchLocalePath(Astro.url.pathname, "en"), Astro.site);
-const zhURL = new URL(switchLocalePath(Astro.url.pathname, "zh"), Astro.site);
-
-const { title, description, image = "/og.webp" } = Astro.props;
+const {
+  title, description, locale, alternates = {}, noindex, ogType = "website",
+  image = "/og.webp", imageAlt = "zxcz.de", publishedTime, modifiedTime, tags, jsonLd,
+} = Astro.props;
+const site = Astro.site;
+const canonical = canonicalURL(alternates[locale] ?? Astro.url.pathname, site);
+const imageURL = canonicalURL(image, site);
+const ogLocales = { en: "en_US", zh: "zh_CN" };
+const translatedLocales = LOCALES.filter((language) => alternates[language]);
+const rssPath = localizedPath(locale, "/rss.xml");
+const jsonLdText = jsonLd && JSON.stringify(jsonLd).replace(/</g, "\\u003c");
 ---
 
-<!-- Global Metadata -->
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
 <link rel="icon" type="image/x-icon" href="/favicon.ico" />
@@ -35,277 +40,54 @@ const { title, description, image = "/og.webp" } = Astro.props;
 <meta name="theme-color" content="#09090b" />
 <meta name="generator" content={Astro.generator} />
 
-<!-- Canonical & Alternates -->
-<link rel="canonical" href={canonicalURL} />
-<link rel="alternate" hreflang="en" href={enURL} />
-<link rel="alternate" hreflang="zh-CN" href={zhURL} />
-<link rel="alternate" hreflang="x-default" href={enURL} />
+<script is:inline>
+  (() => {
+    let theme;
+    try { theme = localStorage.getItem("theme"); } catch {}
+    const dark = theme === "dark" || (theme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+    document.documentElement.classList.toggle("dark", dark);
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#09090b" : "#f8fafc");
+  })();
+</script>
 
-<!-- Primary Meta Tags -->
+{
+  noindex ? <meta name="robots" content="noindex, nofollow" /> : (
+    <>
+      <link rel="canonical" href={canonical} />
+      {translatedLocales.map((language) => (
+        <link rel="alternate" hreflang={HTML_LANG[language]} href={canonicalURL(alternates[language]!, site)} />
+      ))}
+      {alternates.en && <link rel="alternate" hreflang="x-default" href={canonicalURL(alternates.en, site)} />}
+    </>
+  )
+}
+<link rel="alternate" type="application/rss+xml" href={rssPath} title={`zxcz · ${t(locale).rss}`} />
+
 <title>{title}</title>
-<meta name="title" content={title} />
 <meta name="description" content={description} />
-
-<!-- Open Graph / Facebook -->
-<meta property="og:type" content="website" />
-<meta property="og:url" content={Astro.url} />
+<meta property="og:type" content={ogType} />
+{!noindex && <meta property="og:url" content={canonical} />}
 <meta property="og:title" content={title} />
 <meta property="og:description" content={description} />
-<meta property="og:image" content={new URL(image, Astro.url)} />
+<meta property="og:locale" content={ogLocales[locale]} />
+{!noindex && translatedLocales.filter((language) => language !== locale).map((language) => (
+  <meta property="og:locale:alternate" content={ogLocales[language]} />
+))}
+<meta property="og:image" content={imageURL} />
+<meta property="og:image:alt" content={imageAlt} />
+{ogType === "article" && (
+  <>
+    {publishedTime && <meta property="article:published_time" content={publishedTime.toISOString()} />}
+    {modifiedTime && <meta property="article:modified_time" content={modifiedTime.toISOString()} />}
+    {tags?.map((tag) => <meta property="article:tag" content={tag} />)}
+  </>
+)}
 
-<!-- Twitter -->
-<meta property="twitter:card" content="summary_large_image" />
-<meta property="twitter:url" content={Astro.url} />
-<meta property="twitter:title" content={title} />
-<meta property="twitter:description" content={description} />
-<meta property="twitter:image" content={new URL(image, Astro.url)} />
-
-<!-- PageFind -->
-<link href="/pagefind/pagefind-ui.css" rel="stylesheet" />
-<script is:inline src="/pagefind/pagefind-ui.js"></script>
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content={title} />
+<meta name="twitter:description" content={description} />
+<meta name="twitter:image" content={imageURL} />
+<meta name="twitter:image:alt" content={imageAlt} />
+{jsonLdText && <script is:inline type="application/ld+json" set:html={jsonLdText} />}
 
 <ClientRouter />
-
-<script is:inline>
-  function init() {
-    preloadTheme();
-    onScroll();
-    animate();
-    updateThemeButtons();
-    addCopyCodeButtons();
-    setGiscusTheme();
-
-    if (!window.__zxczHeaderBound) {
-      window.__zxczHeaderBound = true;
-      document.addEventListener("click", (event) => {
-        const target = event.target;
-        if (!(target instanceof Element)) return;
-
-        if (target.closest("#header-theme-toggle")) {
-          const isCurrentlyDark = document.documentElement.classList.contains("dark");
-          const nextDark = !isCurrentlyDark;
-          localStorage.setItem("theme", nextDark ? "dark" : "light");
-          toggleTheme(nextDark);
-          updateThemeButtons();
-          return;
-        }
-
-        if (target.closest("#light-theme-button")) {
-          localStorage.setItem("theme", "light");
-          toggleTheme(false);
-          updateThemeButtons();
-          return;
-        }
-
-        if (target.closest("#dark-theme-button")) {
-          localStorage.setItem("theme", "dark");
-          toggleTheme(true);
-          updateThemeButtons();
-          return;
-        }
-
-        if (target.closest("#system-theme-button")) {
-          localStorage.setItem("theme", "system");
-          toggleTheme(window.matchMedia("(prefers-color-scheme: dark)").matches);
-          updateThemeButtons();
-          return;
-        }
-
-        if (target.closest("#back-to-top")) {
-          scrollToTop(event);
-          return;
-        }
-
-        if (target.closest("#back-to-prev")) {
-          window.history.back();
-          return;
-        }
-
-        const langMenu = document.getElementById("lang-menu");
-        if (langMenu && langMenu.hasAttribute("open") && !target.closest("#lang-menu")) {
-          langMenu.removeAttribute("open");
-        }
-
-        const mobileTocLink = target.closest("[data-mobile-toc] a");
-        if (mobileTocLink) {
-          mobileTocLink.closest("[data-mobile-toc]")?.removeAttribute("open");
-        }
-      });
-
-      window
-        .matchMedia("(prefers-color-scheme: dark)")
-        .addEventListener("change", (event) => {
-          const saved = localStorage.getItem("theme");
-          if (!saved || saved === "system") {
-            toggleTheme(event.matches);
-            updateThemeButtons();
-          }
-        });
-
-      document.addEventListener("scroll", onScroll);
-      document.addEventListener("astro:before-swap", (event) => {
-        const isDark = shouldUseDark();
-        event.newDocument.documentElement.classList.toggle("dark", isDark);
-        const themeMeta = event.newDocument.querySelector('meta[name="theme-color"]');
-        if (themeMeta) {
-          themeMeta.setAttribute("content", isDark ? "#09090b" : "#f8fafc");
-        }
-      });
-    }
-  }
-
-  function shouldUseDark() {
-    const userTheme = localStorage.getItem("theme");
-    if (userTheme === "light") return false;
-    if (userTheme === "dark") return true;
-    return window.matchMedia("(prefers-color-scheme: dark)").matches;
-  }
-
-  function updateThemeButtons() {
-    const theme = localStorage.getItem("theme");
-    const lightThemeButton = document.getElementById("light-theme-button");
-    const darkThemeButton = document.getElementById("dark-theme-button");
-    const systemThemeButton = document.getElementById("system-theme-button");
-
-    const activeMode = theme === "light" || theme === "dark" ? theme : "system";
-    lightThemeButton?.setAttribute("data-theme-active", String(activeMode === "light"));
-    darkThemeButton?.setAttribute("data-theme-active", String(activeMode === "dark"));
-    systemThemeButton?.setAttribute("data-theme-active", String(activeMode === "system"));
-  }
-
-  function animate() {
-    const animateElements = document.querySelectorAll(".animate");
-
-    animateElements.forEach((element, index) => {
-      setTimeout(() => {
-        element.classList.add("show");
-      }, index * 100);
-    });
-  }
-
-  function onScroll() {
-    if (window.scrollY > 0) {
-      document.documentElement.classList.add("scrolled");
-    } else {
-      document.documentElement.classList.remove("scrolled");
-    }
-  }
-
-  function scrollToTop(event) {
-    event.preventDefault();
-    window.scrollTo({
-      top: 0,
-      behavior: "smooth",
-    });
-  }
-
-  function toggleTheme(dark) {
-    const css = document.createElement("style");
-
-    css.appendChild(
-      document.createTextNode(
-        `* {
-             -webkit-transition: none !important;
-             -moz-transition: none !important;
-             -o-transition: none !important;
-             -ms-transition: none !important;
-             transition: none !important;
-          }
-        `,
-      ),
-    );
-
-    document.head.appendChild(css);
-
-    if (dark) {
-      document.documentElement.classList.add("dark");
-    } else {
-      document.documentElement.classList.remove("dark");
-    }
-
-    const themeMeta = document.querySelector('meta[name="theme-color"]');
-    if (themeMeta) {
-      themeMeta.setAttribute("content", dark ? "#09090b" : "#f8fafc");
-    }
-
-    window.getComputedStyle(css).opacity;
-    document.head.removeChild(css);
-
-    setGiscusTheme();
-  }
-
-  function preloadTheme() {
-    const userTheme = localStorage.theme;
-
-    if (userTheme === "light" || userTheme === "dark") {
-      toggleTheme(userTheme === "dark");
-    } else {
-      toggleTheme(window.matchMedia("(prefers-color-scheme: dark)").matches);
-    }
-  }
-
-  function addCopyCodeButtons() {
-    const copyIcon = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`;
-    const checkIcon = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>`;
-
-    for (const btn of document.querySelectorAll("[data-copy-btn]")) {
-      if (btn.dataset.bound === "true") continue;
-      btn.dataset.bound = "true";
-      btn.addEventListener("click", async () => {
-        const text = btn.getAttribute("data-copy-text") || "";
-        await navigator.clipboard.writeText(text);
-        const span = btn.querySelector("span");
-        const copiedLabel = btn.getAttribute("data-label-copied") || "Copied";
-        const copyLabel = btn.getAttribute("data-label-copy") || "Copy";
-        if (span) span.textContent = copiedLabel;
-        setTimeout(() => {
-          if (span) span.textContent = copyLabel;
-        }, 1800);
-      });
-    }
-
-    const codeBlocks = Array.from(document.querySelectorAll("article pre"));
-    for (const codeBlock of codeBlocks) {
-      if (codeBlock.dataset.copyBound === "true") continue;
-      codeBlock.dataset.copyBound = "true";
-      const wrapper = document.createElement("div");
-      wrapper.style.position = "relative";
-
-      const copyButton = document.createElement("button");
-      copyButton.type = "button";
-      copyButton.setAttribute("aria-label", "Copy code");
-      copyButton.innerHTML = copyIcon;
-      copyButton.className = "copy-code";
-
-      codeBlock.setAttribute("tabindex", "0");
-      codeBlock.parentNode?.insertBefore(wrapper, codeBlock);
-      wrapper.appendChild(codeBlock);
-      wrapper.appendChild(copyButton);
-
-      copyButton.addEventListener("click", async () => {
-        const textToCopy = codeBlock.innerText;
-        await navigator.clipboard.writeText(textToCopy);
-        copyButton.innerHTML = checkIcon;
-        setTimeout(() => {
-          copyButton.innerHTML = copyIcon;
-        }, 1800);
-      });
-    }
-  }
-
-  const setGiscusTheme = () => {
-    const giscus = document.querySelector(".giscus-frame");
-
-    const isDark = document.documentElement.classList.contains("dark");
-
-    if (giscus) {
-      const url = new URL(giscus.src);
-      url.searchParams.set("theme", isDark ? "dark" : "light");
-      giscus.src = url.toString();
-    }
-  };
-
-  document.addEventListener("DOMContentLoaded", () => init());
-  document.addEventListener("astro:after-swap", () => init());
-  preloadTheme();
-</script>

@@ -52,12 +52,20 @@ export function localizedPath(locale: Locale, path: string): string {
   if (locale === DEFAULT_LOCALE) {
     return normalized;
   }
-  return normalized === "/" ? `/${locale}` : `/${locale}${normalized}`;
+  return `/${locale}${normalized}`;
 }
 
-export function switchLocalePath(pathname: string, targetLocale: Locale): string {
-  const bare = stripLocalePrefix(pathname);
-  return localizedPath(targetLocale, bare);
+export type RouteAlternates = Partial<Record<Locale, string>>;
+
+export function routeAlternates(
+  pathname: string,
+  availableLocales: readonly Locale[],
+): RouteAlternates {
+  const barePath = stripLocalePrefix(pathname);
+  const path = barePath.endsWith("/") ? barePath : `${barePath}/`;
+  return Object.fromEntries(
+    availableLocales.map((locale) => [locale, localizedPath(locale, path)]),
+  );
 }
 
 export function getEntryLocale(id: string): Locale {
@@ -68,28 +76,40 @@ export function stripLocaleFromId(id: string): string {
   return id.replace(/^(?:en|zh)\//, "");
 }
 
+export type LocalizedEntry<C extends "blog" | "projects"> =
+  CollectionEntry<C> & {
+    slug: string;
+    entryLocale: Locale;
+    isFallback: boolean;
+    availableLocales: Locale[];
+  };
+
 export async function getLocalizedCollection<C extends "blog" | "projects">(
   collection: C,
   locale: Locale,
-): Promise<Array<CollectionEntry<C> & { slug: string }>> {
-  const entries = (await getCollection(collection)).filter((e) => !e.data.draft);
-  const bySlug = new Map<string, CollectionEntry<C>>();
-
-  // First pass: fallback entries from other locales so nothing disappears if only written once
+): Promise<LocalizedEntry<C>[]> {
+  const entries = await getCollection(collection, ({ data }) => !data.draft);
+  const bySlug = new Map<string, Partial<Record<Locale, CollectionEntry<C>>>>();
   for (const entry of entries) {
     const slug = stripLocaleFromId(entry.id);
-    if (!bySlug.has(slug)) {
-      bySlug.set(slug, entry);
-    }
-  }
-  // Second pass: prefer exact requested locale
-  for (const entry of entries) {
-    if (getEntryLocale(entry.id) === locale) {
-      bySlug.set(stripLocaleFromId(entry.id), entry);
-    }
+    const translations = bySlug.get(slug) ?? {};
+    translations[getEntryLocale(entry.id)] = entry;
+    bySlug.set(slug, translations);
   }
 
-  return [...bySlug.entries()].map(([slug, entry]) => Object.assign(entry, { slug }));
+  return [...bySlug].map(([slug, translations]) => {
+    const availableLocales = LOCALES.filter(
+      (candidate) => translations[candidate],
+    );
+    const entryLocale = translations[locale] ? locale : availableLocales[0];
+    return {
+      ...translations[entryLocale]!,
+      slug,
+      entryLocale,
+      isFallback: entryLocale !== locale,
+      availableLocales,
+    };
+  });
 }
 
 export const UI = {
@@ -107,6 +127,9 @@ export const UI = {
     navNotes: "blog",
     navAbout: "about",
     search: "Search",
+    skipToContent: "Skip to content",
+    rss: "RSS feed",
+    copyLink: "Copy link",
     openSourceProjects: "Open-Source Projects",
     seeAllProjects: "See all projects",
     latestNotes: "Latest Posts",
@@ -120,7 +143,8 @@ export const UI = {
     notesTitle: "Blog",
     notesDescription: "Personal essays, engineering notes, and release logs.",
     aboutTitle: "About",
-    aboutDescription: "About zxcz — background, focus areas, and how to get in touch.",
+    aboutDescription:
+      "About zxcz — background, focus areas, and how to get in touch.",
     tagsTitle: "Tags",
     tagsDescription: "Browse posts by tag.",
     allTags: "All tags",
@@ -132,7 +156,6 @@ export const UI = {
     toc: "Table of Contents",
     demo: "releases / demo",
     repo: "repo",
-    notFoundTitle: "404: Page not found",
   },
   zh: {
     siteTitle: "zxcz",
@@ -148,6 +171,9 @@ export const UI = {
     navNotes: "博客",
     navAbout: "关于",
     search: "搜索",
+    skipToContent: "跳转到正文",
+    rss: "RSS 订阅",
+    copyLink: "复制链接",
     openSourceProjects: "开源项目",
     seeAllProjects: "查看全部项目",
     latestNotes: "最新博客",
@@ -171,7 +197,6 @@ export const UI = {
     toc: "目录",
     demo: "发行版 / 演示",
     repo: "源码仓库",
-    notFoundTitle: "404：页面不存在",
   },
 } as const;
 

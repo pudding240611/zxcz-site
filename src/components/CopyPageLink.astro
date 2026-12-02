@@ -1,0 +1,24 @@
+---
+import { t, type Locale } from "@i18n/index";
+
+interface Props {
+  locale: Locale;
+  class?: string;
+}
+
+const { locale, class: className } = Astro.props;
+const copy = t(locale);
+---
+
+<button
+  type="button"
+  data-copy-page
+  data-pagefind-ignore
+  class:list={["action-link copy-page", className]}
+  hidden
+>
+  <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+    <path stroke-linecap="round" d="M10 13a4 4 0 0 0 6 .5l4-4a4 4 0 0 0-5.7-5.7L12 6m2 5a4 4 0 0 0-6-.5l-4 4a4 4 0 0 0 5.7 5.7L12 18" />
+  </svg>
+  <span data-copy-label>{copy.copyLink}</span>
+</button>

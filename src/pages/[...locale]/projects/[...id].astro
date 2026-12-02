@@ -1,16 +1,22 @@
 ---
-import { render, type CollectionEntry } from "astro:content";
+import { render } from "astro:content";
 import Layout from "@layouts/Layout.astro";
 import Container from "@components/Container.astro";
 import FormattedDate from "@components/FormattedDate.astro";
+import CopyPageLink from "@components/CopyPageLink.astro";
+import ProjectStatus from "@components/ProjectStatus.astro";
+import { canonicalURL, sitePerson } from "@lib/metadata";
 import { readingTime } from "@lib/utils";
 import { getGitHubRepoMeta } from "@lib/github";
 import {
   getLocalizedCollection,
+  HTML_LANG,
   LOCALES,
   localizedPath,
+  routeAlternates,
   t,
   type Locale,
+  type LocalizedEntry,
 } from "@i18n/index";
 
 export async function getStaticPaths() {
@@ -18,6 +24,7 @@ export async function getStaticPaths() {
   for (const locale of LOCALES) {
     const projects = await getLocalizedCollection("projects", locale);
     for (const project of projects) {
+      if (project.isFallback) continue;
       paths.push({
         params: {
           locale: locale === "en" ? undefined : locale,
@@ -31,7 +38,7 @@ export async function getStaticPaths() {
 }
 
 type Props = {
-  project: CollectionEntry<"projects"> & { slug: string };
+  project: LocalizedEntry<"projects">;
   locale: Locale;
 };
 
@@ -46,33 +53,33 @@ const labels =
     ? {
         quickStart: "快速开始",
         copy: "复制",
-        copied: "已复制",
         capabilities: "核心能力",
         onThisPage: "本页目录",
         projectInfo: "项目信息",
         status: "状态",
         release: "最新版本",
-        stars: "GitHub Stars",
+        stars: "GitHub 星标",
+        breadcrumb: "面包屑导航",
+        published: "发布日期",
         license: "许可证",
         updated: "更新日期",
         platforms: "支持平台",
-        stack: "技术栈",
         overview: "详细说明",
       }
     : {
         quickStart: "Quick Start",
         copy: "Copy",
-        copied: "Copied",
         capabilities: "Key Capabilities",
         onThisPage: "On this page",
         projectInfo: "Project Info",
         status: "Status",
         release: "Latest Release",
         stars: "GitHub Stars",
+        breadcrumb: "Breadcrumb",
+        published: "Published",
         license: "License",
         updated: "Updated",
         platforms: "Platforms",
-        stack: "Tech Stack",
         overview: "Documentation & Notes",
       };
 
@@ -80,14 +87,31 @@ const installText = project.data.installCmd?.trim();
 const highlights = project.data.highlights ?? [];
 const platforms = project.data.platforms ?? [];
 const tags = project.data.tags ?? [];
+const { title, description, date, updatedDate, repoURL, demoURL } = project.data;
+const alternates = routeAlternates(`/projects/${project.slug}`, project.availableLocales);
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@type": "SoftwareSourceCode",
+  url: canonicalURL(alternates[locale]!, Astro.site),
+  name: title,
+  description,
+  codeRepository: repoURL,
+  sameAs: demoURL,
+  version: repoMeta?.latestRelease,
+  inLanguage: HTML_LANG[locale],
+  datePublished: date.toISOString(),
+  dateModified: updatedDate?.toISOString(),
+  keywords: tags,
+  author: sitePerson(Astro.site, locale),
+};
 ---
 
-<Layout title={project.data.title} description={project.data.description} locale={locale}>
+<Layout title={title} description={description} locale={locale} alternates={alternates} jsonLd={jsonLd}>
   <Container>
     <div class="space-y-8 sm:space-y-12" data-pagefind-body>
       {/* Breadcrumb */}
       <nav
-        aria-label="Breadcrumb"
+        aria-label={labels.breadcrumb}
         class="animate flex items-center gap-2 font-mono text-xs text-zinc-500 dark:text-zinc-400"
       >
         <a
@@ -108,14 +132,7 @@ const tags = project.data.tags ?? [];
             {/* Left: Identity, Description, CTAs, Platforms */}
             <div class="min-w-0 space-y-5 lg:col-span-7">
               <div class="flex flex-wrap items-center gap-2 font-mono text-xs">
-                {
-                  project.data.status && (
-                    <span class="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700 dark:border-emerald-400/30 dark:bg-emerald-400/10 dark:text-emerald-300">
-                      <span class="size-1.5 rounded-full bg-current"></span>
-                      {project.data.status}
-                    </span>
-                  )
-                }
+                {project.data.status && <ProjectStatus status={project.data.status} locale={locale} />}
                 {
                   repoMeta?.latestRelease && (
                     <span class="rounded-full border border-sky-500/30 bg-sky-500/10 px-2.5 py-0.5 text-[11px] font-medium text-sky-700 dark:border-sky-400/30 dark:bg-sky-400/10 dark:text-sky-300">
@@ -144,34 +161,34 @@ const tags = project.data.tags ?? [];
                 </p>
               </div>
 
-              {
-                (project.data.repoURL || project.data.demoURL) && (
-                  <div class="flex flex-col gap-2.5 pt-1 sm:flex-row sm:flex-wrap">
-                    {project.data.repoURL && (
-                      <a
-                        href={project.data.repoURL}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        class="inline-flex items-center justify-center gap-2 rounded-lg bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-sky-600 hover:text-white dark:bg-white dark:text-zinc-950 dark:hover:bg-sky-400 dark:hover:text-zinc-950"
-                      >
-                        <span>GitHub {copy.repo}</span>
-                        <span aria-hidden="true">↗</span>
-                      </a>
-                    )}
-                    {project.data.demoURL && (
-                      <a
-                        href={project.data.demoURL}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        class="inline-flex items-center justify-center gap-2 rounded-lg border border-zinc-200 bg-white px-4 py-2.5 text-sm font-medium text-zinc-800 transition-colors hover:border-sky-500/40 hover:text-sky-600 dark:border-zinc-700/80 dark:bg-zinc-950/70 dark:text-zinc-200 dark:hover:border-sky-400/40 dark:hover:text-sky-400"
-                      >
-                        <span>{copy.demo}</span>
-                        <span aria-hidden="true">↗</span>
-                      </a>
-                    )}
-                  </div>
-                )
-              }
+              <div class="flex flex-col gap-2.5 pt-1 sm:flex-row sm:flex-wrap">
+                {project.data.repoURL && (
+                  <a
+                    href={project.data.repoURL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="inline-flex items-center justify-center gap-2 rounded-lg bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-sky-600 hover:text-white dark:bg-white dark:text-zinc-950 dark:hover:bg-sky-400 dark:hover:text-zinc-950"
+                  >
+                    <span>GitHub {copy.repo}</span>
+                    <span aria-hidden="true">↗</span>
+                  </a>
+                )}
+                {project.data.demoURL && (
+                  <a
+                    href={project.data.demoURL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="inline-flex items-center justify-center gap-2 rounded-lg border border-zinc-200 bg-white px-4 py-2.5 text-sm font-medium text-zinc-800 transition-colors hover:border-sky-500/40 hover:text-sky-600 dark:border-zinc-700/80 dark:bg-zinc-950/70 dark:text-zinc-200 dark:hover:border-sky-400/40 dark:hover:text-sky-400"
+                  >
+                    <span>{copy.demo}</span>
+                    <span aria-hidden="true">↗</span>
+                  </a>
+                )}
+                <CopyPageLink
+                  locale={locale}
+                  class="w-full justify-center rounded-lg px-4 py-2.5 text-sm sm:w-auto dark:border-zinc-700/80 dark:bg-zinc-950/70"
+                />
+              </div>
 
               {
                 platforms.length > 0 && (
@@ -205,16 +222,16 @@ const tags = project.data.tags ?? [];
                       <button
                         type="button"
                         data-copy-btn
+                        data-pagefind-ignore
+                        hidden
                         data-copy-text={installText}
-                        data-label-copy={labels.copy}
-                        data-label-copied={labels.copied}
                         class="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-white px-2 py-1 font-mono text-[11px] text-zinc-600 shadow-2xs transition-colors hover:border-sky-500/40 hover:text-sky-600 dark:border-zinc-700/90 dark:bg-zinc-800/80 dark:text-zinc-300 dark:hover:border-sky-400/50 dark:hover:text-sky-300"
                       >
-                        <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                        <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
                           <rect x="9" y="9" width="13" height="13" rx="2"></rect>
                           <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
                         </svg>
-                        <span>{labels.copy}</span>
+                        <span data-copy-label>{labels.copy}</span>
                       </button>
                     )
                   }
@@ -317,7 +334,7 @@ const tags = project.data.tags ?? [];
             {
               project.body && (
                 <span class="font-mono text-xs text-zinc-500 dark:text-zinc-400">
-                  {readingTime(project.body)}
+                  {readingTime(project.body, locale)}
                 </span>
               )
             }
@@ -325,6 +342,7 @@ const tags = project.data.tags ?? [];
           <article class="animate">
             <Content />
           </article>
+          <div class="h-px" data-toc-end aria-hidden="true"></div>
         </div>
 
         {/* Desktop Sticky Sidebar */}
@@ -335,7 +353,7 @@ const tags = project.data.tags ?? [];
                 <div class="mb-3 font-mono text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                   {labels.onThisPage}
                 </div>
-                <nav>
+                <nav data-toc-nav aria-label={labels.onThisPage}>
                   <ul class="space-y-2 border-l border-zinc-200 pl-3 text-sm dark:border-zinc-800">
                     {tocHeadings.map((h) => (
                       <li class:list={[h.depth === 3 ? "pl-3 text-xs" : ""]}>
@@ -362,7 +380,7 @@ const tags = project.data.tags ?? [];
                 project.data.status && (
                   <div class="flex items-center justify-between gap-2">
                     <dt class="text-zinc-500 dark:text-zinc-400">{labels.status}</dt>
-                    <dd class="font-mono text-emerald-600 dark:text-emerald-400">{project.data.status}</dd>
+                    <dd><ProjectStatus status={project.data.status} locale={locale} /></dd>
                   </div>
                 )
               }
@@ -391,11 +409,19 @@ const tags = project.data.tags ?? [];
                 )
               }
               <div class="flex items-center justify-between gap-2">
-                <dt class="text-zinc-500 dark:text-zinc-400">{labels.updated}</dt>
+                <dt class="text-zinc-500 dark:text-zinc-400">{labels.published}</dt>
                 <dd class="font-mono text-zinc-800 dark:text-zinc-200">
                   <FormattedDate date={project.data.date} locale={locale} />
                 </dd>
               </div>
+              {updatedDate && (
+                <div class="flex items-center justify-between gap-2">
+                  <dt class="text-zinc-500 dark:text-zinc-400">{labels.updated}</dt>
+                  <dd class="font-mono text-zinc-800 dark:text-zinc-200">
+                    <FormattedDate date={updatedDate} locale={locale} />
+                  </dd>
+                </div>
+              )}
             </dl>
           </div>
         </aside>
