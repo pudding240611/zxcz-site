@@ -11,7 +11,7 @@ const report = (file, message) => errors.push(`${file}: ${message}`);
 const requiredFiles = [
   "rss.xml",
   "zh/rss.xml",
-  "rss.xsl",
+  "rss-style.xml",
   "llms.txt",
   "sitemap-index.xml",
   "pagefind/pagefind-entry.json",

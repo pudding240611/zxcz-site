@@ -28,7 +28,7 @@ export const GET: APIRoute<
     title: `zxcz · ${copy.rss}`,
     description: copy.siteDescription,
     site: canonicalURL(localizedPath(locale, "/"), site),
-    stylesheet: "/rss.xsl",
+    stylesheet: "/rss-style.xml",
     xmlns: {
       atom: "http://www.w3.org/2005/Atom",
       dc: "http://purl.org/dc/elements/1.1/",
